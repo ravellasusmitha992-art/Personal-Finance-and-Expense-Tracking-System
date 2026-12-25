@@ -70,6 +70,7 @@
 <a href="#health" class="side-link">◈ Financial Health</a>
 <a href="#reports" class="side-link">▤ Reports & Analytics</a>
 <a href="#recurring" class="side-link">⟳ Recurring Transactions</a>
+<a href="#notifications" class="side-link">♢ Notifications <span id="notification-count" class="notification-count" aria-live="polite" hidden></span></a>
 </aside>
 
 <main id="overview">
@@ -80,7 +81,7 @@
 </nav>
 <div class="grid">
 <section class="hero"><span>Net savings</span><h1 id="net"></h1><div class="pair"><div>↙ Income<h2 id="income"></h2></div><div>↗ Expenses<h2 id="expenses"></h2></div></div></section>
-<section><nav><h2>Monthly budget</h2><button id="limit">Set budget</button></nav><h2 id="available"></h2><progress id="meter" value="0"></progress><span id="usage"></span></section>
+<section><nav><h2>Monthly budget</h2><button id="limit">Set budget</button></nav><h2 id="available"></h2><progress id="meter" value="0"></progress><span id="usage"></span><div id="budget-alerts-overview" class="budget-alert-list" role="status" aria-live="polite"></div></section>
 </div>
 <div class="grid bottom">
 <section><nav><h2>Transactions</h2><button id="csv">↓ Export CSV</button></nav>

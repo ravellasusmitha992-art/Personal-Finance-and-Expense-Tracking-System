@@ -4,6 +4,7 @@ from calendar import monthrange
 from datetime import date, timedelta
 import os
 import json
+import re
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.environ.get('CHROME_EXECUTABLE'),args=['--no-sandbox'])
  t=b.new_page()
@@ -545,4 +546,108 @@ with sync_playwright() as p:
  t.click('a[href="#recurring"]')
  assert t.locator('#recurring-list .recurring-empty').count() == 1
  assert 'Daily stipend' not in t.inner_text('#dashboard-placeholder')
+
+ t.click('#logout')
+ t.fill('#login-email','ada@example.com')
+ t.fill('#login-password','finance123')
+ t.click('#login-form [type="submit"]')
+ t.wait_for_selector('#app-shell:not([hidden])')
+ current_month=date.today().isoformat()[:7]
+ t.click('a[href="#overview"]')
+ t.fill('#month',current_month)
+ t.click('#limit')
+ t.fill('#cap','0')
+ t.click('#plan button.primary')
+ assert t.locator('#budget-alerts-overview').is_hidden()
+ notification_key='personal-finance-notifications-v1:ada%40example.com'
+ zero_budget_notifications=t.evaluate(f"JSON.parse(localStorage.getItem('{notification_key}')).notifications")
+ assert len(zero_budget_notifications)==4
+
+ t.click('a[href="#notifications"]')
+ initial_notifications=t.evaluate(f"JSON.parse(localStorage.getItem('{notification_key}'))")
+ overall_thresholds=sorted(notification['threshold'] for notification in initial_notifications['notifications']
+  if notification['period']==current_month and notification['scope']=='monthly')
+ assert overall_thresholds == [50,75,90,100]
+ assert t.locator('#notification-count').inner_text() == '4'
+ assert t.locator('.notification-card').count() == 4
+ t.fill('#budget-threshold-reminder','80')
+ t.fill('#budget-threshold-warning','70')
+ t.fill('#budget-threshold-critical','90')
+ t.click('#notification-preferences-form button[type="submit"]')
+ assert 'in increasing order' in t.inner_text('#notification-preferences-message')
+ t.locator('.notification-card').first.get_by_role('button',name='Mark as read').click()
+ assert t.locator('#notification-count').inner_text() == '3'
+ t.select_option('#notification-filter','Read')
+ assert t.locator('.notification-card').count() == 1
+ t.click('#mark-all-notifications')
+ assert t.locator('#notification-count').is_hidden()
+ assert t.locator('.notification-card').count() == 4
+ t.locator('.notification-card').first.get_by_role('button',name=re.compile('Delete notification')).click()
+ assert t.locator('.notification-card').count() == 3
+
+ t.locator('#budget-alerts-enabled').uncheck()
+ t.locator('#category-alerts-enabled').uncheck()
+ t.fill('#budget-threshold-reminder','40')
+ t.fill('#budget-threshold-warning','70')
+ t.fill('#budget-threshold-critical','95')
+ t.click('#notification-preferences-form button[type="submit"]')
+ t.click('a[href="#notifications"]')
+ t.fill('#category-budget-month',current_month)
+ t.select_option('#category-budget-category','Transport')
+ t.fill('#category-budget-amount','10')
+ t.click('#category-budget-form button[type="submit"]')
+ disabled_count=t.evaluate(f"JSON.parse(localStorage.getItem('{notification_key}')).notifications.length")
+ assert disabled_count == 3
+ t.click('a[href="#overview"]')
+ t.click('#add')
+ t.fill('#note','Transport test')
+ t.fill('#amount','30')
+ t.select_option('#kind','Expense')
+ t.select_option('#category','Transport')
+ t.fill('#day',date.today().isoformat())
+ t.click('#entry .primary')
+ no_alert_count=t.evaluate(f"JSON.parse(localStorage.getItem('{notification_key}')).notifications.length")
+ assert no_alert_count == disabled_count
+ t.click('a[href="#notifications"]')
+ t.locator('#budget-alerts-enabled').check()
+ t.locator('#category-alerts-enabled').uncheck()
+ t.locator('#severity-reminder').uncheck()
+ t.locator('#severity-warning').uncheck()
+ t.locator('#severity-critical').check()
+ t.locator('#severity-exceeded').check()
+ t.click('#notification-preferences-form button[type="submit"]')
+ category_disabled_count=t.evaluate(f"JSON.parse(localStorage.getItem('{notification_key}')).notifications.length")
+ assert category_disabled_count == disabled_count
+ t.click('a[href="#notifications"]')
+ t.locator('#category-alerts-enabled').check()
+ t.click('#notification-preferences-form button[type="submit"]')
+ alert_state=t.evaluate(f"JSON.parse(localStorage.getItem('{notification_key}'))")
+ transport_alerts=[item for item in alert_state['notifications'] if item['scope']=='category:Transport']
+ assert sorted(item['threshold'] for item in transport_alerts)==[95,100]
+ assert {item['severity'] for item in transport_alerts}=={'critical','exceeded'}
+ assert t.locator('#notification-count').inner_text() == '2'
+
+ t.reload()
+ t.wait_for_selector('#notification-list')
+ persisted_notifications=t.evaluate(f"JSON.parse(localStorage.getItem('{notification_key}')).notifications")
+ assert len(persisted_notifications)==category_disabled_count+2
+ assert t.locator('#notification-count').inner_text() == '2'
+ t.click('a[href="#overview"]')
+ assert 'Transport budget' in t.inner_text('#budget-alerts-overview')
+ t.click('a[href="#health"]')
+ assert 'Transport budget' in t.inner_text('.health-budget-alerts')
+ t.click('a[href="#overview"]')
+ t.locator('#list .row').filter(has_text='Transport test').get_by_role('button',name='Edit').click()
+ t.click('#remove')
+ assert 'Transport budget' not in t.inner_text('#budget-alerts-overview')
+
+ t.click('#logout')
+ t.fill('#login-email','grace@example.com')
+ t.fill('#login-password','program987')
+ t.click('#login-form [type="submit"]')
+ t.wait_for_selector('#app-shell:not([hidden])')
+ t.click('a[href="#notifications"]')
+ grace_notifications=t.evaluate("localStorage.getItem('personal-finance-notifications-v1:grace%40example.com')")
+ assert grace_notifications is None
+ assert t.locator('#notification-count').is_hidden()
  print('passed')

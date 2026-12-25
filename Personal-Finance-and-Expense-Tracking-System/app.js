@@ -7,6 +7,8 @@ const paise = input => Math.round(input.valueAsNumber*100);
 const now = new Date();
 const today = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
 let healthSelectedMonth = today.slice(0,7);
+let notificationBudgetMonth = today.slice(0,7);
+let notificationViewFilter = 'All';
 let reportState = {
   period: 'Monthly',
   year: Number(today.slice(0,4)),
@@ -35,8 +37,9 @@ try {
   alert('Browser storage unavailable. Try demo mode or enable local storage.');
 }
 let data=personal, editing=null, visible=[];
-function save(next){
-  if(data===personal){
+function save(next, alertMonths=[]){
+  const isPersonalData=data===personal;
+  if(isPersonalData){
     try {
       if(!writable) throw Error();
       localStorage.setItem(financeStorageKey,JSON.stringify(next));
@@ -47,6 +50,10 @@ function save(next){
     }
   }
   data=next;
+  if(isPersonalData && alertMonths.length && activeFinanceEmail){
+    const user=checkSession();
+    if(user && user.email===activeFinanceEmail) syncBudgetAlerts(user,alertMonths);
+  }
   return true;
 }
 function node(tag,text,cls=''){
@@ -72,6 +79,7 @@ function render(){
   $('available').className=budget && spent>budget?'red':'';
   $('meter').value=budget?Math.min(1,spent/budget):0;
   $('usage').textContent=money(spent)+' spent'+(budget?' of '+money(budget):' this month');
+  updateOverviewBudgetAlerts(month,rows);
   $('legend').replaceChildren();
   let angle=0;
   const slices=Object.entries(categories).sort((a,b)=>b[1]-a[1]).map(([name,value],i)=>{
@@ -169,6 +177,9 @@ $('demo').onclick=()=>{
   $('demo').textContent=data===personal?'Try demo':'Exit demo';
   document.querySelector('footer').textContent=data===personal?'Personal Finance and Expense Tracking System · Saved in this browser':'Demo mode · Changes disappear when you exit';
   resetFilters();
+  if(['#recurring','#notifications'].includes(window.location.hash)) {
+    showDashboard(window.location.hash);
+  }
 };
 function setGroups(){
   $('category').replaceChildren(...groups[$('kind').value].map(g=>new Option(g,g)));
@@ -193,16 +204,24 @@ $('add').onclick=()=>openEntry(null);
 $('kind').onchange=setGroups;
 $('entry').onsubmit=e=>{
   e.preventDefault();
-  const record={note:$('note').value.trim(),value:paise($('amount')),type:$('kind').value,
+  const record={...(editing?.occurrenceId?{
+      occurrenceId:editing.occurrenceId,
+      recurringTransactionId:editing.recurringTransactionId,
+      description:editing.description
+    }:{}),
+    note:$('note').value.trim(),value:paise($('amount')),type:$('kind').value,
     date:$('day').value,group:$('category').value};
-  if(save({...data,rows:[record,...data.rows.filter(r=>r!==editing)]})){
+  const alertMonths=[...new Set([record.date.slice(0,7),
+    ...(editing?[editing.date.slice(0,7)]:[])])];
+  if(save({...data,rows:[record,...data.rows.filter(r=>r!==editing)]},alertMonths)){
     $('month').value=record.date.slice(0,7);
     $('editor').close();
     resetFilters();
   }
 };
 $('remove').onclick=()=>{
-  if(confirm('Delete this transaction?')&&save({...data,rows:data.rows.filter(r=>r!==editing)})){
+  if(confirm('Delete this transaction?')&&save(
+    {...data,rows:data.rows.filter(r=>r!==editing)},[editing.date.slice(0,7)])){
     $('editor').close();
     render();
   }
@@ -213,7 +232,8 @@ $('limit').onclick=()=>{
 };
 $('plan').onsubmit=e=>{
   e.preventDefault();
-  if(save({...data,limits:{...data.limits,[$('month').value]:paise($('cap'))}})){
+  if(save({...data,limits:{...data.limits,[$('month').value]:paise($('cap'))}},
+    [$('month').value])){
     $('planner').close();
     render();
   }
@@ -229,7 +249,11 @@ $('csv').onclick=()=>{
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
-$('month').onchange=resetFilters;
+$('month').onchange=()=>{
+  const user=checkSession();
+  if(user) syncBudgetAlerts(user,[$('month').value]);
+  resetFilters();
+};
 $('filter').onchange=$('query').oninput=render;
 render();
 
@@ -263,6 +287,11 @@ const dashboardPages = {
     title: 'Recurring Transactions',
     description: 'Manage scheduled income and expenses.',
     icon: '⟳'
+  },
+  '#notifications': {
+    title: 'Notifications',
+    description: 'Review budget alerts and manage notification preferences.',
+    icon: '♢'
   }
 };
 
@@ -523,8 +552,10 @@ const billCategories = ['Rent', 'Electricity', 'Internet', 'Water', 'EMI', 'Insu
 const billFrequencies = ['Monthly', 'Yearly', 'One-time'];
 const recurringStoragePrefix = 'personal-finance-recurring-v1:';
 const recurringFrequencies = ['Daily', 'Weekly', 'Monthly', 'Yearly'];
+const notificationsStoragePrefix = 'personal-finance-notifications-v1:';
 let editingRecurringId = null;
 let recurringSystemError = '';
+let notificationSystemError = '';
 const upcomingDays = 7;
 let editingBillId = null;
 let paymentBillId = null;
@@ -784,7 +815,9 @@ function processRecurringTransactions(user, currentDate = localIsoDate()) {
     return schedule;
   });
 
-  if (generatedRows.length && !save({...data, rows: [...generatedRows, ...data.rows]})) {
+  const generatedMonths = [...new Set(generatedRows.map(row => row.date.slice(0, 7)))];
+  if (generatedRows.length && !save(
+    {...data, rows: [...generatedRows, ...data.rows]}, generatedMonths)) {
     recurringSystemError = 'Unable to add scheduled transactions to your finance data.';
     return 0;
   }
@@ -1437,6 +1470,647 @@ $('recurring-form').addEventListener('submit', event => {
   showDashboard('#recurring');
 });
 
+const budgetSeverityNames = ['reminder', 'warning', 'critical', 'exceeded'];
+
+function notificationsKey(user) {
+  return notificationsStoragePrefix + encodeURIComponent(user.email);
+}
+
+function defaultNotificationState() {
+  return {
+    preferences: {
+      enabled: true,
+      categoryEnabled: true,
+      thresholds: {reminder: 50, warning: 75, critical: 90},
+      severities: {reminder: true, warning: true, critical: true, exceeded: true}
+    },
+    notifications: []
+  };
+}
+
+function validNotificationState(state) {
+  const preferences = state && state.preferences;
+  const thresholds = preferences && preferences.thresholds;
+  const severities = preferences && preferences.severities;
+  if (!state || !Array.isArray(state.notifications) || !preferences ||
+      typeof preferences.enabled !== 'boolean' ||
+      typeof preferences.categoryEnabled !== 'boolean' ||
+      !thresholds || !Number.isInteger(thresholds.reminder) ||
+      !Number.isInteger(thresholds.warning) || !Number.isInteger(thresholds.critical) ||
+      thresholds.reminder < 1 || thresholds.reminder >= thresholds.warning ||
+      thresholds.warning >= thresholds.critical || thresholds.critical >= 100 ||
+      !severities || budgetSeverityNames.some(name => typeof severities[name] !== 'boolean')) {
+    return false;
+  }
+  const ids = new Set();
+  const keys = new Set();
+  return state.notifications.every(notification => {
+    if (!notification || typeof notification.id !== 'string' || !notification.id ||
+        typeof notification.uniqueKey !== 'string' || !notification.uniqueKey ||
+        typeof notification.title !== 'string' || typeof notification.message !== 'string' ||
+        !budgetSeverityNames.includes(notification.severity) ||
+        typeof notification.createdAt !== 'string' ||
+        Number.isNaN(Date.parse(notification.createdAt)) ||
+        typeof notification.period !== 'string' || typeof notification.scope !== 'string' ||
+        !Number.isInteger(notification.threshold) || notification.threshold < 1 ||
+        notification.threshold > 100 ||
+        typeof notification.read !== 'boolean' || ids.has(notification.id) ||
+        keys.has(notification.uniqueKey)) return false;
+    ids.add(notification.id);
+    keys.add(notification.uniqueKey);
+    return true;
+  });
+}
+
+function readNotificationState(user) {
+  const saved = localStorage.getItem(notificationsKey(user));
+  if (saved === null) return defaultNotificationState();
+  const state = JSON.parse(saved);
+  if (!validNotificationState(state)) {
+    throw new Error('Stored notification data is invalid.');
+  }
+  return state;
+}
+
+function updateNotificationBadge(user = null) {
+  const badge = $('notification-count');
+  if (!badge) return;
+  if (!user) {
+    badge.hidden = true;
+    badge.textContent = '';
+    return;
+  }
+  try {
+    const state = readNotificationState(user);
+    const unread = state.notifications.filter(item => !item.read).length;
+    badge.textContent = unread > 99 ? '99+' : String(unread);
+    badge.setAttribute('aria-label', unread + ' unread notifications');
+    badge.hidden = unread === 0;
+    notificationSystemError = '';
+  } catch {
+    badge.hidden = true;
+    badge.textContent = '';
+    notificationSystemError = 'Unable to read notifications for this account.';
+  }
+}
+
+function saveNotificationState(user, state) {
+  try {
+    if (!validNotificationState(state)) throw new Error('Notification data is invalid.');
+    localStorage.setItem(notificationsKey(user), JSON.stringify(state));
+    notificationSystemError = '';
+    updateNotificationBadge(user);
+    return true;
+  } catch {
+    notificationSystemError = 'Unable to save notifications. Check browser storage settings and available space.';
+    return false;
+  }
+}
+
+function categoryBudgetsForMonth(month) {
+  const byMonth = data.categoryLimits && data.categoryLimits[month];
+  if (!byMonth || typeof byMonth !== 'object' || Array.isArray(byMonth)) return [];
+  return Object.entries(byMonth).filter(([category, amount]) =>
+    groups.Expense.includes(category) && Number.isSafeInteger(amount) && amount > 0);
+}
+
+function budgetScopesForMonth(month, rows, preferences) {
+  const monthRows = rows.filter(row => row && typeof row.date === 'string' &&
+    row.date.startsWith(month) &&
+    row.type === 'Expense' && Number.isSafeInteger(row.value) && row.value > 0);
+  const scopes = [];
+  const monthlyBudget = data.limits[month];
+  if (Number.isSafeInteger(monthlyBudget) && monthlyBudget > 0) {
+    scopes.push({
+      key: 'monthly',
+      name: 'Monthly budget',
+      budget: monthlyBudget,
+      spent: monthRows.reduce((sum, row) => sum + row.value, 0)
+    });
+  }
+  if (preferences.categoryEnabled) {
+    const categoryTotals = new Map();
+    monthRows.forEach(row => {
+      categoryTotals.set(row.group, (categoryTotals.get(row.group) || 0) + row.value);
+    });
+    categoryBudgetsForMonth(month).forEach(([category, budget]) => {
+      scopes.push({
+        key: 'category:' + category,
+        name: category + ' budget',
+        budget,
+        spent: categoryTotals.get(category) || 0,
+        category
+      });
+    });
+  }
+  return scopes;
+}
+
+function budgetThresholds(preferences) {
+  return [
+    {severity: 'reminder', threshold: preferences.thresholds.reminder, title: 'Spending reminder'},
+    {severity: 'warning', threshold: preferences.thresholds.warning, title: 'Budget warning'},
+    {severity: 'critical', threshold: preferences.thresholds.critical, title: 'Critical warning'},
+    {severity: 'exceeded', threshold: 100, title: 'Budget exceeded'}
+  ];
+}
+
+function reachedBudgetAlerts(month, rows, preferences) {
+  const alerts = [];
+  budgetScopesForMonth(month, rows, preferences).forEach(scope => {
+    budgetThresholds(preferences).forEach(level => {
+      if (!preferences.severities[level.severity] ||
+          scope.spent * 100 < scope.budget * level.threshold) return;
+      const percent = scope.spent / scope.budget * 100;
+      alerts.push({
+        month,
+        scope,
+        level,
+        percent,
+        message: scope.name + ' is at ' + percent.toFixed(1) + '% (' +
+          money(scope.spent) + ' of ' + money(scope.budget) + ').'
+      });
+    });
+  });
+  return alerts;
+}
+
+function syncBudgetAlerts(user, months) {
+  if (data !== personal || !Array.isArray(months)) return 0;
+  let state;
+  try {
+    state = readNotificationState(user);
+  } catch {
+    notificationSystemError = 'Unable to read notifications for this account.';
+    updateNotificationBadge(null);
+    return 0;
+  }
+  if (!state.preferences.enabled) {
+    updateNotificationBadge(user);
+    return 0;
+  }
+  const existingKeys = new Set(state.notifications.map(item => item.uniqueKey));
+  let added = 0;
+  [...new Set(months)].filter(month => /^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+    .forEach(month => {
+      reachedBudgetAlerts(month, data.rows, state.preferences).forEach(alert => {
+        const uniqueKey = month + '|' + alert.scope.key + '|' +
+          alert.level.severity + '|' + alert.level.threshold;
+        if (existingKeys.has(uniqueKey)) return;
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+        const scopeTitle = alert.scope.category
+          ? alert.scope.category + ' · ' + alert.level.title
+          : alert.level.title;
+        state.notifications.unshift({
+          id,
+          uniqueKey,
+          title: scopeTitle,
+          message: alert.message,
+          severity: alert.level.severity,
+          createdAt: new Date().toISOString(),
+          period: month,
+          scope: alert.scope.key,
+          threshold: alert.level.threshold,
+          read: false
+        });
+        existingKeys.add(uniqueKey);
+        added += 1;
+      });
+    });
+  if (added && !saveNotificationState(user, state)) return 0;
+  updateNotificationBadge(user);
+  return added;
+}
+
+function budgetWarningDetails(month, rows) {
+  const user = activeFinanceEmail ? {email: activeFinanceEmail} : null;
+  if (!user || data !== personal) return [];
+  let preferences;
+  try {
+    preferences = readNotificationState(user).preferences;
+  } catch {
+    return [];
+  }
+  if (!preferences.enabled) return [];
+  const warnings = [];
+  budgetScopesForMonth(month, rows, preferences).forEach(scope => {
+    const reached = budgetThresholds(preferences).filter(level =>
+      preferences.severities[level.severity] &&
+      scope.spent * 100 >= scope.budget * level.threshold);
+    const level = reached[reached.length - 1];
+    if (!level) return;
+    warnings.push({
+      severity: level.severity,
+      text: scope.name + ' ' + level.title.toLowerCase() + ': ' +
+        (scope.spent / scope.budget * 100).toFixed(1) + '% used.'
+    });
+  });
+  return warnings;
+}
+
+function appendBudgetWarnings(container, month, rows, className = '') {
+  const warnings = budgetWarningDetails(month, rows);
+  if (!warnings.length) return;
+  const list = node('div', '', 'budget-alert-list ' + className);
+  warnings.forEach(warning => {
+    const item = node('p', warning.text, 'budget-alert-item severity-' + warning.severity);
+    list.append(item);
+  });
+  container.append(list);
+}
+
+function updateOverviewBudgetAlerts(month, rows) {
+  const container = $('budget-alerts-overview');
+  if (!container) return;
+  container.replaceChildren();
+  if (!activeFinanceEmail) {
+    container.hidden = true;
+    return;
+  }
+  appendBudgetWarnings(container, month, rows);
+  container.hidden = !container.childElementCount;
+}
+
+function notificationId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+
+function renderNotificationsDashboard(user) {
+  const section = node('section', '', 'notifications-dashboard');
+  section.id = 'dashboard-placeholder';
+  const heading = node('div', '', 'notifications-heading');
+  const title = node('h1', 'Notifications');
+  title.tabIndex = -1;
+  const markAll = node('button', 'Mark all as read');
+  markAll.type = 'button';
+  markAll.id = 'mark-all-notifications';
+  heading.append(title, markAll);
+
+  let state;
+  let loadError = notificationSystemError;
+  try {
+    state = readNotificationState(user);
+    notificationSystemError = '';
+  } catch {
+    state = defaultNotificationState();
+    loadError = 'Unable to read notifications or preferences. The saved notification data may be invalid.';
+  }
+  const unreadCount = state.notifications.filter(item => !item.read).length;
+  markAll.disabled = unreadCount === 0 || Boolean(loadError);
+
+  const feedback = node('p', loadError, 'notification-feedback');
+  feedback.id = 'notifications-feedback';
+  feedback.setAttribute('role', 'status');
+  feedback.setAttribute('aria-live', 'polite');
+  feedback.hidden = !loadError;
+
+  const preferencesPanel = node('section', '', 'notification-panel');
+  preferencesPanel.append(node('h2', 'Budget alert preferences'));
+  const preferencesForm = document.createElement('form');
+  preferencesForm.id = 'notification-preferences-form';
+  preferencesForm.noValidate = true;
+  const globalEnabled = document.createElement('input');
+  globalEnabled.type = 'checkbox';
+  globalEnabled.id = 'budget-alerts-enabled';
+  globalEnabled.checked = state.preferences.enabled;
+  const globalLabel = document.createElement('label');
+  globalLabel.className = 'notification-check';
+  globalLabel.append(globalEnabled, node('span', 'Enable budget alerts'));
+  const categoryEnabled = document.createElement('input');
+  categoryEnabled.type = 'checkbox';
+  categoryEnabled.id = 'category-alerts-enabled';
+  categoryEnabled.checked = state.preferences.categoryEnabled;
+  const categoryLabel = document.createElement('label');
+  categoryLabel.className = 'notification-check';
+  categoryLabel.append(categoryEnabled, node('span', 'Include category budgets in alerts'));
+
+  const thresholdFields = node('div', '', 'notification-thresholds');
+  const thresholdInputs = {};
+  [
+    ['reminder', 'Spending reminder threshold (%)'],
+    ['warning', 'Budget warning threshold (%)'],
+    ['critical', 'Critical warning threshold (%)']
+  ].forEach(([name, labelText]) => {
+    const label = document.createElement('label');
+    label.textContent = labelText;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '1';
+    input.max = '99';
+    input.step = '1';
+    input.required = true;
+    input.id = 'budget-threshold-' + name;
+    input.value = String(state.preferences.thresholds[name]);
+    label.append(input);
+    thresholdInputs[name] = input;
+    thresholdFields.append(label);
+  });
+  thresholdFields.append(node('p', 'Budget exceeded alerts are generated at 100% or above.',
+    'notification-hint'));
+
+  const severityFieldset = document.createElement('fieldset');
+  severityFieldset.className = 'notification-severities';
+  severityFieldset.append(node('legend', 'Severity levels to receive'));
+  const severityInputs = {};
+  [
+    ['reminder', 'Spending reminder'],
+    ['warning', 'Budget warning'],
+    ['critical', 'Critical warning'],
+    ['exceeded', 'Budget exceeded']
+  ].forEach(([name, labelText]) => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.id = 'severity-' + name;
+    input.checked = state.preferences.severities[name];
+    severityInputs[name] = input;
+    label.append(input, node('span', labelText));
+    severityFieldset.append(label);
+  });
+  const preferencesMessage = node('p', '', 'form-message');
+  preferencesMessage.id = 'notification-preferences-message';
+  preferencesMessage.setAttribute('role', 'alert');
+  preferencesMessage.setAttribute('aria-live', 'polite');
+  const savePreferences = node('button', 'Save alert preferences', 'primary');
+  savePreferences.type = 'submit';
+  preferencesForm.append(globalLabel, categoryLabel, thresholdFields, severityFieldset,
+    preferencesMessage, savePreferences);
+  preferencesPanel.append(preferencesForm);
+
+  const categoryBudgetPanel = node('section', '', 'notification-panel');
+  categoryBudgetPanel.append(node('h2', 'Category monthly budgets'));
+  const categoryBudgetForm = document.createElement('form');
+  categoryBudgetForm.id = 'category-budget-form';
+  categoryBudgetForm.noValidate = true;
+  const categoryMonthLabel = document.createElement('label');
+  categoryMonthLabel.htmlFor = 'category-budget-month';
+  categoryMonthLabel.textContent = 'Budget month';
+  const categoryMonth = document.createElement('input');
+  categoryMonth.type = 'month';
+  categoryMonth.id = 'category-budget-month';
+  categoryMonth.value = notificationBudgetMonth;
+  categoryMonth.required = true;
+  categoryMonthLabel.append(categoryMonth);
+  const categoryChoiceLabel = document.createElement('label');
+  categoryChoiceLabel.htmlFor = 'category-budget-category';
+  categoryChoiceLabel.textContent = 'Expense category';
+  const categoryChoice = document.createElement('select');
+  categoryChoice.id = 'category-budget-category';
+  groups.Expense.forEach(category => categoryChoice.add(new Option(category, category)));
+  categoryChoiceLabel.append(categoryChoice);
+  const categoryAmountLabel = document.createElement('label');
+  categoryAmountLabel.htmlFor = 'category-budget-amount';
+  categoryAmountLabel.textContent = 'Monthly limit (₹)';
+  const categoryAmount = document.createElement('input');
+  categoryAmount.type = 'number';
+  categoryAmount.id = 'category-budget-amount';
+  categoryAmount.min = '.01';
+  categoryAmount.max = '999999999';
+  categoryAmount.step = '.01';
+  categoryAmount.required = true;
+  categoryAmountLabel.append(categoryAmount);
+  const categoryBudgetMessage = node('p', '', 'form-message');
+  categoryBudgetMessage.id = 'category-budget-message';
+  categoryBudgetMessage.setAttribute('role', 'alert');
+  categoryBudgetMessage.setAttribute('aria-live', 'polite');
+  const saveCategoryBudget = node('button', 'Save category budget', 'primary');
+  saveCategoryBudget.type = 'submit';
+  categoryBudgetForm.append(categoryMonthLabel, categoryChoiceLabel,
+    categoryAmountLabel, categoryBudgetMessage, saveCategoryBudget);
+  const categoryBudgetsList = node('ul', '', 'category-budget-list');
+  categoryBudgetsList.id = 'category-budget-list';
+  const monthCategoryBudgets = categoryBudgetsForMonth(notificationBudgetMonth);
+  if (!monthCategoryBudgets.length) {
+    categoryBudgetsList.append(node('li', 'No category budgets for this month.', 'empty'));
+  } else {
+    monthCategoryBudgets.forEach(([category, amount]) => {
+      const item = node('li');
+      item.append(node('strong', category), node('span', money(amount)));
+      const remove = node('button', 'Remove');
+      remove.type = 'button';
+      remove.dataset.category = category;
+      remove.setAttribute('aria-label', 'Remove ' + category + ' budget');
+      item.append(remove);
+      categoryBudgetsList.append(item);
+    });
+  }
+  categoryBudgetPanel.append(categoryBudgetForm, categoryBudgetsList);
+  if (data !== personal || !writable) {
+    const demoNote = node('p', 'Exit demo mode to manage category budgets.',
+      'notification-hint');
+    categoryBudgetPanel.append(demoNote);
+    categoryBudgetForm.querySelectorAll('input,select,button').forEach(control => {
+      control.disabled = true;
+    });
+    categoryBudgetsList.querySelectorAll('button').forEach(button => {
+      button.disabled = true;
+    });
+  }
+
+  const listHeading = node('div', '', 'notification-list-heading');
+  listHeading.append(node('h2', 'Your notifications'));
+  const notificationFilterLabel = document.createElement('label');
+  notificationFilterLabel.htmlFor = 'notification-filter';
+  notificationFilterLabel.textContent = 'Show';
+  const notificationFilter = document.createElement('select');
+  notificationFilter.id = 'notification-filter';
+  [['All', 'All notifications'], ['Unread', 'Unread'], ['Read', 'Read']]
+    .forEach(([value, label]) => notificationFilter.add(new Option(label, value)));
+  notificationFilter.value = notificationViewFilter;
+  notificationFilterLabel.append(notificationFilter);
+  listHeading.append(notificationFilterLabel);
+  const notificationsList = node('div', '', 'notification-list');
+  notificationsList.id = 'notification-list';
+
+  function renderNotificationList() {
+    const filtered = state.notifications
+      .filter(item => notificationViewFilter === 'All' ||
+        (notificationViewFilter === 'Unread' ? !item.read : item.read))
+      .slice()
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    notificationsList.replaceChildren();
+    if (!filtered.length) {
+      const message = notificationViewFilter === 'Unread'
+        ? 'No unread notifications.'
+        : notificationViewFilter === 'Read'
+          ? 'No read notifications.'
+          : 'No budget notifications yet.';
+      notificationsList.append(node('p', message, 'notification-empty'));
+      return;
+    }
+    filtered.forEach(item => {
+      const card = node('article', '', 'notification-card' +
+        (item.read ? ' is-read' : ' is-unread'));
+      const top = node('div', '', 'notification-card-heading');
+      top.append(node('h3', item.title),
+        node('span', item.severity, 'notification-severity severity-' + item.severity));
+      card.append(top, node('p', item.message),
+        node('time', new Date(item.createdAt).toLocaleString('en-IN')));
+      const actions = node('div', '', 'notification-actions');
+      if (!item.read) {
+        const markRead = node('button', 'Mark as read');
+        markRead.type = 'button';
+        markRead.dataset.action = 'read';
+        markRead.dataset.notificationId = item.id;
+        markRead.setAttribute('aria-label', 'Mark notification as read: ' + item.title);
+        actions.append(markRead);
+      } else {
+        actions.append(node('span', 'Read', 'notification-read-label'));
+      }
+      const remove = node('button', 'Delete');
+      remove.type = 'button';
+      remove.dataset.action = 'delete';
+      remove.dataset.notificationId = item.id;
+      remove.setAttribute('aria-label', 'Delete notification: ' + item.title);
+      actions.append(remove);
+      card.append(actions);
+      notificationsList.append(card);
+    });
+  }
+
+  if (loadError) {
+    preferencesForm.querySelectorAll('input,button').forEach(control => {
+      control.disabled = true;
+    });
+    notificationsList.append(node('p', loadError, 'notification-empty'));
+  } else {
+    renderNotificationList();
+  }
+  section.append(heading, feedback, preferencesPanel, categoryBudgetPanel,
+    listHeading, notificationsList);
+
+  preferencesForm.addEventListener('submit', event => {
+    event.preventDefault();
+    preferencesMessage.textContent = '';
+    preferencesForm.querySelectorAll('[aria-invalid="true"]').forEach(input => {
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
+    });
+    const reminder = Number(thresholdInputs.reminder.value);
+    const warning = Number(thresholdInputs.warning.value);
+    const critical = Number(thresholdInputs.critical.value);
+    if (![reminder, warning, critical].every(value =>
+      Number.isInteger(value) && value >= 1 && value < 100) ||
+      reminder >= warning || warning >= critical) {
+      preferencesMessage.textContent = 'Use whole-number thresholds from 1 to 99 in increasing order.';
+      thresholdInputs.reminder.setAttribute('aria-invalid', 'true');
+      thresholdInputs.reminder.setAttribute('aria-describedby', preferencesMessage.id);
+      thresholdInputs.reminder.focus();
+      return;
+    }
+    const nextState = {
+      ...state,
+      preferences: {
+        enabled: globalEnabled.checked,
+        categoryEnabled: categoryEnabled.checked,
+        thresholds: {reminder, warning, critical},
+        severities: Object.fromEntries(budgetSeverityNames.map(name =>
+          [name, severityInputs[name].checked]))
+      }
+    };
+    if (!saveNotificationState(user, nextState)) {
+      preferencesMessage.textContent = notificationSystemError;
+      return;
+    }
+    syncBudgetAlerts(user, [notificationBudgetMonth]);
+    showDashboard('#notifications');
+  });
+
+  categoryMonth.addEventListener('change', () => {
+    notificationBudgetMonth = categoryMonth.value || today.slice(0, 7);
+    showDashboard('#notifications');
+  });
+  categoryChoice.addEventListener('change', () => {
+    const existing = categoryBudgetsForMonth(notificationBudgetMonth)
+      .find(([category]) => category === categoryChoice.value);
+    categoryAmount.value = existing ? (existing[1] / 100).toFixed(2) : '';
+  });
+  categoryBudgetForm.addEventListener('submit', event => {
+    event.preventDefault();
+    categoryBudgetMessage.textContent = '';
+    const month = categoryMonth.value;
+    const amount = categoryAmount.valueAsNumber;
+    const category = categoryChoice.value;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      categoryBudgetMessage.textContent = 'Choose a valid budget month.';
+      categoryMonth.focus();
+      return;
+    }
+    if (!groups.Expense.includes(category)) {
+      categoryBudgetMessage.textContent = 'Choose a valid expense category.';
+      categoryChoice.focus();
+      return;
+    }
+    if (!Number.isFinite(amount) || amount < 0.01 || amount > 999999999) {
+      categoryBudgetMessage.textContent = 'Enter a category limit greater than zero.';
+      categoryAmount.focus();
+      return;
+    }
+    if (data !== personal || !writable) {
+      categoryBudgetMessage.textContent = 'Exit demo mode before saving category budgets.';
+      return;
+    }
+    const categoryLimits = {...(data.categoryLimits || {})};
+    categoryLimits[month] = {...(categoryLimits[month] || {}),
+      [category]: Math.round(amount * 100)};
+    if (!save({...data, categoryLimits}, [month])) {
+      categoryBudgetMessage.textContent = 'Unable to save the category budget.';
+      return;
+    }
+    notificationBudgetMonth = month;
+    showDashboard('#notifications');
+  });
+  categoryBudgetsList.addEventListener('click', event => {
+    const button = event.target.closest('button[data-category]');
+    if (!button || data !== personal || !writable) return;
+    const month = notificationBudgetMonth;
+    const categoryLimits = {...(data.categoryLimits || {})};
+    const monthLimits = {...(categoryLimits[month] || {})};
+    delete monthLimits[button.dataset.category];
+    if (Object.keys(monthLimits).length) categoryLimits[month] = monthLimits;
+    else delete categoryLimits[month];
+    if (save({...data, categoryLimits}, [month])) showDashboard('#notifications');
+  });
+
+  notificationFilter.addEventListener('change', () => {
+    notificationViewFilter = notificationFilter.value;
+    renderNotificationList();
+  });
+  markAll.addEventListener('click', () => {
+    const updated = {...state, notifications: state.notifications.map(item =>
+      ({...item, read: true}))};
+    if (saveNotificationState(user, updated)) showDashboard('#notifications');
+  });
+  notificationsList.addEventListener('click', event => {
+    const button = event.target.closest('button[data-action][data-notification-id]');
+    if (!button) return;
+    let activeState;
+    try {
+      activeState = readNotificationState(user);
+    } catch {
+      setNotificationFeedback('Unable to read notifications for this account.');
+      return;
+    }
+    const selectedId = button.dataset.notificationId;
+    const updated = {...activeState,
+      notifications: button.dataset.action === 'read'
+        ? activeState.notifications.map(item => item.id === selectedId
+          ? {...item, read: true}
+          : item)
+        : activeState.notifications.filter(item => item.id !== selectedId)};
+    if (saveNotificationState(user, updated)) showDashboard('#notifications');
+    else setNotificationFeedback(notificationSystemError);
+  });
+  return section;
+}
+
+function setNotificationFeedback(message) {
+  const feedback = $('notifications-feedback');
+  if (!feedback) return;
+  feedback.textContent = message;
+  feedback.hidden = !message;
+}
+
 function monthOffset(value, offset) {
   const [year, month] = value.split('-').map(Number);
   const date = new Date(year, month - 1 + offset, 1);
@@ -1608,6 +2282,7 @@ function renderFinancialHealthDashboard(user) {
     budgetWarning.classList.add('neutral');
   }
   budgetPanel.append(budgetWarning);
+  appendBudgetWarnings(budgetPanel, month, monthRows, 'health-budget-alerts');
 
   const categories = {};
   monthRows.forEach(row => {
@@ -2229,6 +2904,13 @@ function showDashboard(target) {
   }
   activateFinanceUser(user);
   if (processRecurringTransactions(user)) render();
+  const alertMonth = target === '#health'
+    ? healthSelectedMonth
+    : target === '#notifications'
+      ? notificationBudgetMonth
+      : $('month').value || today.slice(0, 7);
+  syncBudgetAlerts(user, [alertMonth]);
+  updateNotificationBadge(user);
 
   const page = dashboardPages[target];
   if (target === '#overview') {
@@ -2263,6 +2945,8 @@ function showDashboard(target) {
     dashboardMain.append(renderReportsDashboard(user));
   } else if (target === '#recurring') {
     dashboardMain.append(renderRecurringDashboard(user));
+  } else if (target === '#notifications') {
+    dashboardMain.append(renderNotificationsDashboard(user));
   } else if (page) {
     const section = document.createElement('section');
     section.id = 'dashboard-placeholder';
@@ -2878,7 +3562,7 @@ document.querySelectorAll('[data-close-dialog]').forEach(button => {
 
 window.addEventListener('storage', event => {
   const hash = window.location.hash;
-  if (!['#health', '#reports', '#recurring'].includes(hash)) return;
+  if (!['#overview', '#health', '#reports', '#recurring', '#notifications'].includes(hash)) return;
   const user = checkSession();
   if (!user) {
     routeApplication();
@@ -2886,8 +3570,9 @@ window.addEventListener('storage', event => {
   }
   const financeKeyForCurrentUser = financeKeyForUser(user);
   const recurringKeyForCurrentUser = recurringStorageKey(user);
+  const notificationKeyForCurrentUser = notificationsKey(user);
   const watchedKeys = [financeKeyForCurrentUser, savingsGoalsKey(user), billsStorageKey(user),
-    recurringKeyForCurrentUser];
+    recurringKeyForCurrentUser, notificationKeyForCurrentUser];
   if (event.key === null || watchedKeys.includes(event.key)) {
     if (event.key === null || event.key === financeKeyForCurrentUser) {
       activeFinanceEmail = null;
@@ -2895,6 +3580,13 @@ window.addEventListener('storage', event => {
     }
     showDashboard(hash);
   }
+});
+
+window.addEventListener('storage', event => {
+  const user = checkSession();
+  if (!user || (event.key !== notificationsKey(user) && event.key !== null)) return;
+  updateNotificationBadge(user);
+  if (window.location.hash === '#notifications') showDashboard('#notifications');
 });
 
 let lastRecurringCheckDate = localIsoDate();
