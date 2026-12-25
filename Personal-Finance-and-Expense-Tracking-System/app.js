@@ -226,8 +226,20 @@ dashboardLinks.forEach(link => {
     event.preventDefault();
     const target = link.getAttribute('href');
     showDashboard(target);
-    history.replaceState(null, '', target);
+    window.location.hash = target;
   });
 });
 
-showDashboard('#overview');
+// Support browser back and forward navigation
+function handleDashboardHistory() {
+  const target = dashboardPages[window.location.hash]
+    ? window.location.hash
+    : '#overview';
+
+  showDashboard(target);
+}
+
+window.addEventListener('hashchange', handleDashboardHistory);
+
+// Open the dashboard selected in the URL when the page loads
+handleDashboardHistory();
