@@ -336,6 +336,103 @@ textarea{width:100%;resize:vertical}
 #bill-history-list{padding-left:24px}
 #bill-history-list li{padding:10px 0;border-bottom:1px solid #eef0f6}
 #bill-history-list li span{color:#66718a}
+.health-dashboard{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.health-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.health-heading h1{margin:0}
+.health-heading label{display:flex;align-items:center;gap:8px;margin:0;color:#66718a;font-size:13px;font-weight:600}
+.health-heading input{color:#192443;font-weight:400}
+.health-heading label input{width:auto;margin:0}
+.health-data-warning{
+  padding:12px 15px;
+  border:1px solid #f1c8d0;
+  border-radius:12px;
+  background:#fff3f5;
+  color:#a52c46;
+}
+.health-summary{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(175px,1fr));
+  gap:14px;
+  margin-bottom:20px;
+}
+.health-summary-card{
+  padding:18px;
+  border:1px solid #e7eaf0;
+  border-radius:16px;
+  background:#fff;
+  box-shadow:0 4px 12px #16294b04;
+}
+.health-summary-card span,.health-mini-metric span{display:block;color:#66718a;font-size:13px}
+.health-summary-card strong{display:block;margin-top:6px;color:#192443;font-size:21px}
+.health-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
+.health-panel{min-width:0;padding:22px}
+.health-panel h2{margin-bottom:18px}
+.health-budget-metrics,.health-goal-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.health-mini-metric{min-width:0}
+.health-mini-metric strong{display:block;margin-top:3px;font-size:17px}
+.health-bar-row{margin:16px 0}
+.health-bar-heading{display:flex;justify-content:space-between;gap:10px;margin-bottom:7px}
+.health-bar-heading strong{font-size:14px}
+.health-bar-track,.health-trend-track{
+  height:10px;
+  overflow:hidden;
+  border-radius:999px;
+  background:#eceef5;
+}
+.health-bar-fill,.health-trend-track span{display:block;height:100%;border-radius:inherit;background:#5146db}
+.health-bar-fill.income-fill,.health-trend-track .income-fill{background:#1ab79d}
+.health-bar-fill.expense-fill,.health-trend-track .expense-fill{background:#ee7090}
+.health-warning{
+  margin:16px 0 0;
+  padding:11px 13px;
+  border-radius:11px;
+  background:#fff1e2;
+  color:#9a5500;
+  font-size:14px;
+  font-weight:600;
+}
+.health-warning.neutral{background:#f4f6f9;color:#66718a;font-weight:400}
+.health-highlight{margin:16px 0 0;font-weight:600}
+.health-trend-row{padding:12px 0;border-top:1px solid #eef0f6}
+.health-trend-heading{display:flex;justify-content:space-between;gap:10px;margin-bottom:7px}
+.health-trend-heading span{color:#66718a;font-size:12px;text-align:right}
+.health-trend-bars{display:grid;gap:5px}
+.health-trend-track{height:6px}
+.health-score-top{display:flex;align-items:center;gap:18px}
+.health-score-circle{
+  position:relative;
+  isolation:isolate;
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:112px;
+  height:112px;
+  border-radius:50%;
+  background:conic-gradient(#5146db 0%,#e9eaf2 0%);
+  color:#192443;
+  font-size:29px;
+  font-weight:700;
+}
+.health-score-circle::before{
+  position:absolute;
+  z-index:-1;
+  inset:10px;
+  border-radius:50%;
+  background:#fff;
+  content:"";
+}
+.health-score-caption{margin:0;color:#44506b}
+.health-score-breakdown{padding-left:20px}
+.health-score-breakdown li{margin:8px 0}
+.health-score-breakdown li span{display:block;color:#66718a;font-size:12px}
+.health-score-note{margin:14px 0 0;color:#66718a;font-size:12px}
+.health-recommendation-list{padding-left:22px}
+.health-recommendation-list li{margin:12px 0}
+.health-categories .health-bar-row{margin:12px 0}
+.health-dashboard button:focus-visible,.health-dashboard input:focus-visible{
+  outline:3px solid #5045dc55;
+  outline-offset:2px;
+}
 @media(max-width:520px){
   .auth-card{padding:27px 22px;border-radius:20px}
   .auth-brand{margin-bottom:28px}
@@ -346,4 +443,11 @@ textarea{width:100%;resize:vertical}
   .bills-heading{align-items:flex-start;flex-direction:column}
   .bill-filters,.bill-list{grid-template-columns:1fr}
   .bill-card{padding:18px}
+  .health-heading{align-items:flex-start;flex-direction:column}
+  .health-grid{grid-template-columns:1fr}
+  .health-panel{padding:18px}
+  .health-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .health-summary-card{padding:14px}
+  .health-summary-card strong{font-size:17px}
+  .health-trend-heading{align-items:flex-start;flex-direction:column;gap:2px}
 }
