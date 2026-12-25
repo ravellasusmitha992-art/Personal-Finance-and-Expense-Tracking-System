@@ -2,9 +2,10 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 from calendar import monthrange
 from datetime import date, timedelta
+import os
 import json
 with sync_playwright() as p:
- b=p.chromium.launch(args=['--no-sandbox'])
+ b=p.chromium.launch(executable_path=os.environ.get('CHROME_EXECUTABLE'),args=['--no-sandbox'])
  t=b.new_page()
  url=Path('index.html').resolve().as_uri()
  t.goto(url+'#health')
@@ -65,6 +66,9 @@ with sync_playwright() as p:
  assert t.is_visible('#auth-view')
  assert t.locator('#app-shell').is_hidden()
  t.goto(url+'#health')
+ assert t.is_visible('#auth-view')
+ assert t.locator('#app-shell').is_hidden()
+ t.goto(url+'#reports')
  assert t.is_visible('#auth-view')
  assert t.locator('#app-shell').is_hidden()
  t.click('a[href="#login"]')
@@ -314,6 +318,59 @@ with sync_playwright() as p:
  assert '84.0%' in t.locator('.health-budget').inner_text()
  assert 'Budget warning' in t.inner_text('.health-warning')
  assert 'Financial health score 89 out of 100' in t.locator('.health-score-circle').get_attribute('aria-label')
+ t.click('a[href="#reports"]')
+ assert t.locator('a[href="#reports"]').count() == 1
+ report_summary=t.locator('.report-summary')
+ assert '₹100' in report_summary.locator('[data-metric="income"]').inner_text()
+ assert '₹21' in report_summary.locator('[data-metric="expenses"]').inner_text()
+ assert '₹79' in report_summary.locator('[data-metric="net"]').inner_text()
+ assert '79.0%' in report_summary.locator('[data-metric="savings-rate"]').inner_text()
+ assert 'Tea' in report_summary.locator('[data-metric="highest-expense"]').inner_text()
+ assert 'Food' in report_summary.locator('[data-metric="highest-category"]').inner_text()
+ assert t.locator('.report-table tbody tr').count() == 2
+ t.select_option('#report-sort','amount-desc')
+ assert t.locator('.report-table tbody tr:first-child td:nth-child(2)').inner_text() == 'Salary'
+ t.select_option('#report-period','Yearly')
+ t.select_option('#report-year',str(date.today().year))
+ yearly_income=500 if legacy_date[:4] == date.today().isoformat()[:4] else 100
+ yearly_summary=t.locator('.report-summary')
+ assert f'₹{yearly_income}' in yearly_summary.locator('[data-metric="income"]').inner_text()
+ assert '₹21' in yearly_summary.locator('[data-metric="expenses"]').inner_text()
+ t.select_option('#report-period','Monthly')
+ t.select_option('#report-month',legacy_date[5:7])
+ t.select_option('#report-year',legacy_date[:4])
+ assert '₹400' in t.locator('.report-summary [data-metric="income"]').inner_text()
+ t.select_option('#report-period','Monthly')
+ t.select_option('#report-month',date.today().isoformat()[5:7])
+ t.select_option('#report-year',str(date.today().year))
+ t.select_option('#report-category','Food')
+ t.select_option('#report-type','Expense')
+ filtered_summary=t.locator('.report-summary')
+ assert '₹0' in filtered_summary.locator('[data-metric="income"]').inner_text()
+ assert '₹21' in filtered_summary.locator('[data-metric="expenses"]').inner_text()
+ assert 'Not available' in filtered_summary.locator('[data-metric="savings-rate"]').inner_text()
+ assert t.locator('.report-table tbody tr').count() == 1
+ assert t.locator('.report-table tbody tr:first-child td:nth-child(2)').inner_text() == 'Tea'
+ with t.expect_download() as d:t.click('#report-export')
+ report_csv=d.value.path().read_text(encoding='utf-8-sig')
+ assert '"Category filter","Food"' in report_csv
+ assert '"Transaction type filter","Expense"' in report_csv
+ assert '"Total expenses","₹21"' in report_csv
+ assert 'Tea' in report_csv
+ assert 'Salary' not in report_csv
+ t.select_option('#report-category','All')
+ t.select_option('#report-type','All')
+ t.select_option('#report-period','Custom range')
+ t.fill('#report-start',legacy_date)
+ t.fill('#report-end',date.today().isoformat())
+ custom_summary=t.locator('.report-summary')
+ assert '₹500' in custom_summary.locator('[data-metric="income"]').inner_text()
+ assert '₹21' in custom_summary.locator('[data-metric="expenses"]').inner_text()
+ assert t.locator('.report-table tbody tr').count() == 3
+ t.fill('#report-start',date.today().isoformat())
+ t.fill('#report-end',legacy_date)
+ assert t.is_visible('#report-error')
+ assert t.locator('#report-export').is_disabled()
  t.set_viewport_size({'width':390,'height':844})
  assert t.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
  t.set_viewport_size({'width':1280,'height':900})
@@ -327,6 +384,10 @@ with sync_playwright() as p:
  assert 'Insufficient data' in t.inner_text('.health-score-panel')
  assert 'Not set' in t.inner_text('.health-budget')
  assert 'Recommendations will appear' in t.inner_text('.health-recommendations')
+ assert 'Legacy paycheck' not in t.inner_text('#dashboard-placeholder')
+ t.click('a[href="#reports"]')
+ assert '₹0' in t.locator('.report-summary [data-metric="income"]').inner_text()
+ assert 'No transactions match the selected report filters.' in t.inner_text('.report-details')
  assert 'Legacy paycheck' not in t.inner_text('#dashboard-placeholder')
  t.click('#logout')
  t.fill('#login-email','ada@example.com')
