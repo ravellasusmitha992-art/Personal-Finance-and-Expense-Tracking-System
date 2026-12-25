@@ -258,6 +258,11 @@ const dashboardPages = {
     title: 'Reports & Analytics',
     description: 'Review financial activity across selected dates.',
     icon: '▤'
+  },
+  '#recurring': {
+    title: 'Recurring Transactions',
+    description: 'Manage scheduled income and expenses.',
+    icon: '⟳'
   }
 };
 
@@ -516,6 +521,10 @@ function openContributionDialog(goal) {
 const billsStoragePrefix = 'personal-finance-bills-v1:';
 const billCategories = ['Rent', 'Electricity', 'Internet', 'Water', 'EMI', 'Insurance', 'Other'];
 const billFrequencies = ['Monthly', 'Yearly', 'One-time'];
+const recurringStoragePrefix = 'personal-finance-recurring-v1:';
+const recurringFrequencies = ['Daily', 'Weekly', 'Monthly', 'Yearly'];
+let editingRecurringId = null;
+let recurringSystemError = '';
 const upcomingDays = 7;
 let editingBillId = null;
 let paymentBillId = null;
@@ -629,6 +638,172 @@ function formatBillDate(value) {
     month: 'short',
     year: 'numeric'
   });
+}
+
+function recurringStorageKey(user) {
+  return recurringStoragePrefix + encodeURIComponent(user.email);
+}
+
+function validRecurringDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  if (year < 1900 || year > 9999) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+}
+
+function recurringOccurrenceDate(schedule, index) {
+  const [startYear, startMonth, startDay] = schedule.startDate.split('-').map(Number);
+  let year = startYear;
+  let month = startMonth;
+  let day = startDay;
+  if (schedule.frequency === 'Daily' || schedule.frequency === 'Weekly') {
+    const date = new Date(Date.UTC(startYear, startMonth - 1, startDay));
+    date.setUTCDate(date.getUTCDate() + index *
+      (schedule.frequency === 'Daily' ? 1 : 7));
+    year = date.getUTCFullYear();
+    month = date.getUTCMonth() + 1;
+    day = date.getUTCDate();
+    if (year > 9999) return null;
+    return [String(year).padStart(4, '0'), String(month).padStart(2, '0'),
+      String(day).padStart(2, '0')].join('-');
+  } else if (schedule.frequency === 'Monthly') {
+    const monthIndex = startYear * 12 + startMonth - 1 + index;
+    year = Math.floor(monthIndex / 12);
+    month = monthIndex % 12 + 1;
+  } else {
+    year = startYear + index;
+  }
+  if (year > 9999) return null;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  day = Math.min(startDay, lastDay);
+  return [String(year).padStart(4, '0'), String(month).padStart(2, '0'),
+    String(day).padStart(2, '0')].join('-');
+}
+
+function validRecurringSchedule(schedule) {
+  if (!schedule || typeof schedule.id !== 'string' || !schedule.id ||
+      typeof schedule.title !== 'string' || !schedule.title.trim() ||
+      !Number.isSafeInteger(schedule.amountPaise) || schedule.amountPaise <= 0 ||
+      !['Income', 'Expense'].includes(schedule.type) ||
+      !groups[schedule.type].includes(schedule.category) ||
+      !recurringFrequencies.includes(schedule.frequency) ||
+      !validRecurringDate(schedule.startDate) ||
+      !Number.isSafeInteger(schedule.nextOccurrenceIndex) ||
+      schedule.nextOccurrenceIndex < 0 ||
+      !(schedule.nextDueDate === null || validRecurringDate(schedule.nextDueDate)) ||
+      !(schedule.endDate === null || validRecurringDate(schedule.endDate)) ||
+      (schedule.endDate && schedule.endDate < schedule.startDate) ||
+      !['Active', 'Paused'].includes(schedule.status) ||
+      typeof schedule.description !== 'string') return false;
+  const expectedDate = recurringOccurrenceDate(schedule, schedule.nextOccurrenceIndex);
+  return schedule.nextDueDate === expectedDate ||
+    (schedule.nextDueDate === null && schedule.endDate &&
+      expectedDate && expectedDate > schedule.endDate) ||
+    (schedule.nextDueDate === null && !expectedDate);
+}
+
+function readRecurringTransactions(user) {
+  const saved = localStorage.getItem(recurringStorageKey(user));
+  if (saved === null) return [];
+  const schedules = JSON.parse(saved);
+  if (!Array.isArray(schedules) || !schedules.every(validRecurringSchedule) ||
+      new Set(schedules.map(schedule => schedule.id)).size !== schedules.length) {
+    throw new Error('Stored recurring transaction data is invalid.');
+  }
+  return schedules;
+}
+
+function saveRecurringTransactions(user, schedules) {
+  try {
+    localStorage.setItem(recurringStorageKey(user), JSON.stringify(schedules));
+    recurringSystemError = '';
+    return true;
+  } catch {
+    recurringSystemError = 'Unable to save recurring transactions. Check browser storage settings and available space.';
+    return false;
+  }
+}
+
+function localIsoDate() {
+  const date = new Date();
+  return new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function processRecurringTransactions(user, currentDate = localIsoDate()) {
+  if (data !== personal || !writable) return 0;
+  let schedules;
+  try {
+    schedules = readRecurringTransactions(user);
+  } catch {
+    recurringSystemError = 'Unable to read recurring transactions. The stored schedule data may be unavailable or invalid.';
+    return 0;
+  }
+
+  const occurrenceIds = new Set(data.rows
+    .map(row => row && row.occurrenceId)
+    .filter(id => typeof id === 'string'));
+  const generatedRows = [];
+  let schedulesChanged = false;
+  const updatedSchedules = schedules.map(schedule => {
+    if (schedule.status !== 'Active') return schedule;
+    let index = schedule.nextOccurrenceIndex;
+    let nextDueDate = schedule.nextDueDate || recurringOccurrenceDate(schedule, index);
+    if (nextDueDate && schedule.endDate && nextDueDate > schedule.endDate) {
+      nextDueDate = null;
+    }
+    while (nextDueDate && nextDueDate <= currentDate &&
+        (!schedule.endDate || nextDueDate <= schedule.endDate)) {
+      const occurrenceId = schedule.id + ':' + nextDueDate;
+      if (!occurrenceIds.has(occurrenceId)) {
+        generatedRows.push({
+          note: schedule.title,
+          value: schedule.amountPaise,
+          type: schedule.type,
+          date: nextDueDate,
+          group: schedule.category,
+          description: schedule.description,
+          recurringTransactionId: schedule.id,
+          occurrenceId
+        });
+        occurrenceIds.add(occurrenceId);
+      }
+      index += 1;
+      nextDueDate = recurringOccurrenceDate(schedule, index);
+      schedulesChanged = true;
+    }
+    if (nextDueDate && schedule.endDate && nextDueDate > schedule.endDate) {
+      nextDueDate = null;
+      schedulesChanged = true;
+    }
+    if (index !== schedule.nextOccurrenceIndex || nextDueDate !== schedule.nextDueDate) {
+      schedulesChanged = true;
+      return {...schedule, nextOccurrenceIndex: index, nextDueDate};
+    }
+    return schedule;
+  });
+
+  if (generatedRows.length && !save({...data, rows: [...generatedRows, ...data.rows]})) {
+    recurringSystemError = 'Unable to add scheduled transactions to your finance data.';
+    return 0;
+  }
+  if (schedulesChanged && !saveRecurringTransactions(user, updatedSchedules)) return generatedRows.length;
+  return generatedRows.length;
+}
+
+function resumeRecurringSchedule(schedule, currentDate = localIsoDate()) {
+  let index = schedule.nextOccurrenceIndex;
+  let nextDueDate = schedule.nextDueDate || recurringOccurrenceDate(schedule, index);
+  while (nextDueDate && nextDueDate <= currentDate &&
+      (!schedule.endDate || nextDueDate <= schedule.endDate)) {
+    index += 1;
+    nextDueDate = recurringOccurrenceDate(schedule, index);
+  }
+  if (nextDueDate && schedule.endDate && nextDueDate > schedule.endDate) {
+    nextDueDate = null;
+  }
+  return {...schedule, status: 'Active', nextOccurrenceIndex: index, nextDueDate};
 }
 
 function setBillsFeedback(message, success = false) {
@@ -882,6 +1057,385 @@ function openBillHistory(bill) {
   });
   $('bill-history-dialog').showModal();
 }
+
+function recurringStatus(schedule) {
+  if (schedule.status === 'Paused') return 'Paused';
+  return schedule.nextDueDate ? 'Active' : 'Ended';
+}
+
+function expectedMonthlyRecurringAmount(schedule) {
+  const multiplier = {
+    Daily: 365 / 12,
+    Weekly: 52 / 12,
+    Monthly: 1,
+    Yearly: 1 / 12
+  }[schedule.frequency];
+  return Math.round(schedule.amountPaise * multiplier);
+}
+
+function appendRecurringSummary(container, label, value, id) {
+  const card = node('article', '', 'recurring-summary-card');
+  if (id) card.dataset.metric = id;
+  card.append(node('span', label), node('strong', value));
+  container.append(card);
+}
+
+function renderRecurringCard(schedule) {
+  const status = recurringStatus(schedule);
+  const card = node('article', '', 'recurring-card');
+  const titleId = 'recurring-title-' + schedule.id;
+  const heading = node('div', '', 'recurring-card-heading');
+  const title = node('h2', schedule.title);
+  title.id = titleId;
+  heading.append(title, node('span', status, 'recurring-status ' + status.toLowerCase()));
+  card.setAttribute('aria-labelledby', titleId);
+  const details = node('div', '', 'recurring-card-details');
+  details.append(
+    node('span', schedule.type, 'recurring-type ' + schedule.type.toLowerCase()),
+    node('span', schedule.category),
+    node('span', schedule.frequency),
+    node('span', schedule.nextDueDate
+      ? 'Next due ' + formatBillDate(schedule.nextDueDate)
+      : 'No future due date')
+  );
+  card.append(heading, details, node('p', money(schedule.amountPaise), 'recurring-amount'));
+  card.append(node('p', 'Starts ' + formatBillDate(schedule.startDate) +
+    (schedule.endDate ? ' · Ends ' + formatBillDate(schedule.endDate) : ''),
+    'recurring-date-range'));
+  if (schedule.description) card.append(node('p', schedule.description, 'recurring-description'));
+
+  const actions = node('div', '', 'recurring-actions');
+  const edit = node('button', 'Edit');
+  edit.type = 'button';
+  edit.dataset.action = 'edit';
+  edit.dataset.scheduleId = schedule.id;
+  edit.setAttribute('aria-label', 'Edit ' + schedule.title);
+  const toggle = node('button', status === 'Paused' ? 'Resume' : 'Pause');
+  toggle.type = 'button';
+  toggle.dataset.action = 'toggle';
+  toggle.dataset.scheduleId = schedule.id;
+  toggle.setAttribute('aria-label',
+    (status === 'Paused' ? 'Resume ' : 'Pause ') + schedule.title);
+  toggle.disabled = status === 'Ended';
+  const remove = node('button', 'Delete', 'delete-recurring');
+  remove.type = 'button';
+  remove.dataset.action = 'delete';
+  remove.dataset.scheduleId = schedule.id;
+  remove.setAttribute('aria-label', 'Delete ' + schedule.title);
+  actions.append(edit, toggle, remove);
+  card.append(actions);
+  return card;
+}
+
+function renderRecurringDashboard(user) {
+  const section = node('section', '', 'recurring-dashboard');
+  section.id = 'dashboard-placeholder';
+  const heading = node('div', '', 'recurring-heading');
+  const title = node('h1', 'Recurring Transactions');
+  title.tabIndex = -1;
+  const addButton = node('button', '+ Add recurring transaction', 'primary');
+  addButton.type = 'button';
+  addButton.id = 'add-recurring';
+  addButton.disabled = data !== personal || !writable;
+  heading.append(title, addButton);
+
+  let schedules = [];
+  let loadError = recurringSystemError;
+  try {
+    schedules = readRecurringTransactions(user);
+  } catch {
+    loadError = 'Unable to read recurring transactions. The stored schedule data may be unavailable or invalid.';
+  }
+  if (data !== personal) {
+    loadError = 'Exit demo mode to manage schedules or generate recurring transactions for your account.';
+  } else if (!writable) {
+    loadError = loadError || 'Recurring transaction storage is unavailable in this browser session.';
+  }
+  const active = schedules.filter(schedule => recurringStatus(schedule) === 'Active');
+  const paused = schedules.filter(schedule => recurringStatus(schedule) === 'Paused');
+  const expectedIncome = active.reduce((sum, schedule) =>
+    sum + (schedule.type === 'Income' ? expectedMonthlyRecurringAmount(schedule) : 0), 0);
+  const expectedExpenses = active.reduce((sum, schedule) =>
+    sum + (schedule.type === 'Expense' ? expectedMonthlyRecurringAmount(schedule) : 0), 0);
+  const upcomingLimit = addDaysToIsoDate(localIsoDate(), 30);
+  const upcoming = active.filter(schedule =>
+    schedule.nextDueDate >= localIsoDate() && schedule.nextDueDate <= upcomingLimit)
+    .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+
+  const summary = node('div', '', 'recurring-summary');
+  appendRecurringSummary(summary, 'Active recurring transactions', String(active.length), 'active');
+  appendRecurringSummary(summary, 'Expected monthly income', money(expectedIncome), 'income');
+  appendRecurringSummary(summary, 'Expected monthly expenses', money(expectedExpenses), 'expenses');
+  appendRecurringSummary(summary, 'Upcoming (30 days)', String(upcoming.length), 'upcoming');
+  appendRecurringSummary(summary, 'Paused recurring transactions', String(paused.length), 'paused');
+
+  const upcomingPanel = node('section', '', 'recurring-upcoming');
+  upcomingPanel.append(node('h2', 'Upcoming recurring transactions'));
+  if (upcoming.length) {
+    const upcomingList = node('ul');
+    upcoming.forEach(schedule => {
+      const item = node('li');
+      item.append(node('strong', schedule.title),
+        node('span', formatBillDate(schedule.nextDueDate) + ' · ' +
+          schedule.frequency + ' · ' + money(schedule.amountPaise)));
+      upcomingList.append(item);
+    });
+    upcomingPanel.append(upcomingList);
+  } else {
+    upcomingPanel.append(node('p', 'No active transactions are due in the next 30 days.', 'empty'));
+  }
+
+  const filters = node('div', '', 'recurring-filters');
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.id = 'recurring-search';
+  search.placeholder = 'Search title or description';
+  search.setAttribute('aria-label', 'Search recurring transactions');
+  const categoryFilter = document.createElement('select');
+  categoryFilter.id = 'recurring-category-filter';
+  categoryFilter.setAttribute('aria-label', 'Filter recurring transactions by category');
+  categoryFilter.add(new Option('All categories', 'All'));
+  Array.from(new Set([...groups.Income, ...groups.Expense]))
+    .forEach(category => categoryFilter.add(new Option(category, category)));
+  const statusFilter = document.createElement('select');
+  statusFilter.id = 'recurring-status-filter';
+  statusFilter.setAttribute('aria-label', 'Filter recurring transactions by status');
+  [['All statuses', 'All'], ['Active', 'Active'], ['Paused', 'Paused'], ['Ended', 'Ended']]
+    .forEach(([label, value]) => statusFilter.add(new Option(label, value)));
+  filters.append(search, categoryFilter, statusFilter);
+
+  const feedback = node('p', loadError, 'recurring-feedback');
+  feedback.id = 'recurring-feedback';
+  feedback.setAttribute('role', 'status');
+  feedback.setAttribute('aria-live', 'polite');
+  feedback.hidden = !loadError;
+  const list = node('div', '', 'recurring-list');
+  list.id = 'recurring-list';
+
+  function renderList() {
+    const term = search.value.trim().toLowerCase();
+    const selectedCategory = categoryFilter.value;
+    const selectedStatus = statusFilter.value;
+    const filtered = schedules
+      .filter(schedule => (schedule.title + ' ' + schedule.description).toLowerCase().includes(term))
+      .filter(schedule => selectedCategory === 'All' || schedule.category === selectedCategory)
+      .filter(schedule => selectedStatus === 'All' || recurringStatus(schedule) === selectedStatus)
+      .sort((a, b) => (a.nextDueDate || '9999-12-31').localeCompare(b.nextDueDate || '9999-12-31') ||
+        a.title.localeCompare(b.title));
+    list.replaceChildren();
+    if (!schedules.length && !loadError) {
+      const empty = node('div', '', 'recurring-empty');
+      empty.append(node('h2', 'No recurring transactions yet'),
+        node('p', 'Add a schedule to automatically record recurring income or expenses when they are due.'));
+      list.append(empty);
+    } else if (!filtered.length && !loadError) {
+      list.append(node('p', 'No recurring transactions match your search or filters.', 'empty'));
+    } else {
+      filtered.forEach(schedule => list.append(renderRecurringCard(schedule)));
+    }
+  }
+
+  section.append(heading, summary, upcomingPanel, filters, feedback, list);
+  addButton.addEventListener('click', () => openRecurringEditor());
+  search.addEventListener('input', renderList);
+  categoryFilter.addEventListener('change', renderList);
+  statusFilter.addEventListener('change', renderList);
+  list.addEventListener('click', event => {
+    const button = event.target.closest('button[data-action]');
+    if (!button || data !== personal || !writable) return;
+    const activeUser = checkSession();
+    if (!activeUser) {
+      routeApplication();
+      return;
+    }
+    let activeSchedules;
+    try {
+      activeSchedules = readRecurringTransactions(activeUser);
+    } catch {
+      setRecurringFeedback('Unable to read recurring transactions. The stored schedule data may be unavailable or invalid.');
+      return;
+    }
+    const schedule = activeSchedules.find(item => item.id === button.dataset.scheduleId);
+    if (!schedule) return;
+    if (button.dataset.action === 'edit') {
+      openRecurringEditor(schedule);
+    } else if (button.dataset.action === 'toggle') {
+      const updated = activeSchedules.map(item => item.id !== schedule.id ? item :
+        item.status === 'Paused'
+          ? resumeRecurringSchedule(item)
+          : {...item, status: 'Paused'});
+      if (saveRecurringTransactions(activeUser, updated)) showDashboard('#recurring');
+      else setRecurringFeedback(recurringSystemError);
+    } else if (button.dataset.action === 'delete' &&
+      confirm('Delete "' + schedule.title + '"? Transactions already generated will remain in your records.')) {
+      if (saveRecurringTransactions(activeUser,
+        activeSchedules.filter(item => item.id !== schedule.id))) {
+        showDashboard('#recurring');
+      } else {
+        setRecurringFeedback(recurringSystemError);
+      }
+    }
+  });
+  renderList();
+  return section;
+}
+
+function setRecurringFeedback(message, success = false) {
+  const feedback = $('recurring-feedback');
+  if (!feedback) return;
+  feedback.textContent = message;
+  feedback.classList.toggle('success', success);
+  feedback.hidden = !message;
+}
+
+function setRecurringCategories(selectedCategory = '') {
+  const type = $('recurring-type').value;
+  const categories = groups[type];
+  $('recurring-category').replaceChildren(
+    ...categories.map(category => new Option(category, category))
+  );
+  if (categories.includes(selectedCategory)) $('recurring-category').value = selectedCategory;
+}
+
+function updateRecurringPreview() {
+  const startDate = $('recurring-start-date').value;
+  const frequency = $('recurring-frequency').value;
+  if (!validRecurringDate(startDate) || !recurringFrequencies.includes(frequency)) {
+    $('recurring-next-preview').textContent = 'Choose a start date and frequency to preview the first due date.';
+    return;
+  }
+  const firstDue = recurringOccurrenceDate({startDate, frequency}, 0);
+  $('recurring-next-preview').textContent =
+    'First scheduled date: ' + formatBillDate(firstDue);
+}
+
+function openRecurringEditor(schedule = null) {
+  if (data !== personal || !writable) {
+    setRecurringFeedback('Exit demo mode and check browser storage before changing recurring transactions.');
+    return;
+  }
+  const form = $('recurring-form');
+  form.reset();
+  editingRecurringId = schedule ? schedule.id : null;
+  $('recurring-form-heading').textContent =
+    schedule ? 'Edit recurring transaction' : 'Add recurring transaction';
+  $('recurring-title').value = schedule ? schedule.title : '';
+  $('recurring-amount').value = schedule ? (schedule.amountPaise / 100).toFixed(2) : '';
+  $('recurring-type').value = schedule ? schedule.type : 'Expense';
+  setRecurringCategories(schedule ? schedule.category : groups.Expense[0]);
+  $('recurring-frequency').value = schedule ? schedule.frequency : 'Monthly';
+  $('recurring-start-date').value = schedule ? schedule.startDate : localIsoDate();
+  $('recurring-end-date').value = schedule && schedule.endDate ? schedule.endDate : '';
+  $('recurring-description').value = schedule ? schedule.description : '';
+  $('recurring-form-message').textContent = '';
+  form.querySelectorAll('[aria-invalid="true"]').forEach(input => {
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+  });
+  updateRecurringPreview();
+  $('recurring-editor').showModal();
+  $('recurring-title').focus();
+}
+
+function recurringId(schedules) {
+  let id;
+  do {
+    id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  } while (schedules.some(schedule => schedule.id === id));
+  return id;
+}
+
+$('recurring-type').addEventListener('change', () => setRecurringCategories());
+$('recurring-start-date').addEventListener('change', updateRecurringPreview);
+$('recurring-frequency').addEventListener('change', updateRecurringPreview);
+$('recurring-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = $('recurring-form');
+  const message = $('recurring-form-message');
+  const fail = (input, text) => {
+    message.textContent = text;
+    if (input) {
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', message.id);
+      input.focus();
+    }
+  };
+  form.querySelectorAll('[aria-invalid="true"]').forEach(input => {
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+  });
+  message.textContent = '';
+  const title = $('recurring-title').value.trim();
+  const amount = amountInPaise($('recurring-amount'));
+  const type = $('recurring-type').value;
+  const category = $('recurring-category').value;
+  const frequency = $('recurring-frequency').value;
+  const startDate = $('recurring-start-date').value;
+  const endDate = $('recurring-end-date').value || null;
+  const description = $('recurring-description').value.trim();
+  if (!title) return fail($('recurring-title'), 'Transaction title is required.');
+  if (!Number.isSafeInteger(amount) || amount <= 0 ||
+      amount > 99999999900) return fail($('recurring-amount'), 'Enter an amount greater than zero.');
+  if (!['Income', 'Expense'].includes(type)) return fail($('recurring-type'), 'Choose a valid transaction type.');
+  if (!groups[type].includes(category)) return fail($('recurring-category'), 'Choose a category for this transaction type.');
+  if (!recurringFrequencies.includes(frequency)) return fail($('recurring-frequency'), 'Choose a valid frequency.');
+  if (!validRecurringDate(startDate)) return fail($('recurring-start-date'), 'Choose a valid start date.');
+  if (endDate && !validRecurringDate(endDate)) return fail($('recurring-end-date'), 'Choose a valid end date.');
+  if (endDate && endDate < startDate) {
+    return fail($('recurring-end-date'), 'End date cannot be before the start date.');
+  }
+  const user = checkSession();
+  if (!user || data !== personal || !writable) {
+    return fail(null, 'Sign in and exit demo mode before saving recurring transactions.');
+  }
+  let schedules;
+  try {
+    schedules = readRecurringTransactions(user);
+  } catch {
+    return fail(null, 'Unable to read saved recurring transactions. The stored schedule data may be invalid.');
+  }
+  const existing = editingRecurringId
+    ? schedules.find(item => item.id === editingRecurringId)
+    : null;
+  if (editingRecurringId && !existing) {
+    return fail(null, 'This recurring transaction is no longer available. Reload the dashboard and try again.');
+  }
+  const scheduleChanged = existing &&
+    (existing.startDate !== startDate || existing.frequency !== frequency);
+  const nextOccurrenceIndex = !existing || scheduleChanged
+    ? 0
+    : existing.nextOccurrenceIndex;
+  const draft = {
+    id: existing ? existing.id : recurringId(schedules),
+    title,
+    amountPaise: amount,
+    type,
+    category,
+    frequency,
+    startDate,
+    nextOccurrenceIndex,
+    nextDueDate: !existing || scheduleChanged
+      ? startDate
+      : existing.nextDueDate || recurringOccurrenceDate({startDate, frequency}, nextOccurrenceIndex),
+    endDate,
+    status: existing ? existing.status : 'Active',
+    description
+  };
+  if (draft.nextDueDate && endDate && draft.nextDueDate > endDate) {
+    draft.nextDueDate = null;
+  }
+  if (!validRecurringSchedule(draft)) {
+    return fail(null, 'The recurring schedule could not be validated. Check the dates and frequency.');
+  }
+  const updated = existing
+    ? schedules.map(item => item.id === existing.id ? draft : item)
+    : [draft, ...schedules];
+  if (!saveRecurringTransactions(user, updated)) {
+    return fail(null, recurringSystemError);
+  }
+  $('recurring-editor').close();
+  showDashboard('#recurring');
+});
 
 function monthOffset(value, offset) {
   const [year, month] = value.split('-').map(Number);
@@ -1674,6 +2228,7 @@ function showDashboard(target) {
     return;
   }
   activateFinanceUser(user);
+  if (processRecurringTransactions(user)) render();
 
   const page = dashboardPages[target];
   if (target === '#overview') {
@@ -1706,6 +2261,8 @@ function showDashboard(target) {
     dashboardMain.append(renderFinancialHealthDashboard(user));
   } else if (target === '#reports') {
     dashboardMain.append(renderReportsDashboard(user));
+  } else if (target === '#recurring') {
+    dashboardMain.append(renderRecurringDashboard(user));
   } else if (page) {
     const section = document.createElement('section');
     section.id = 'dashboard-placeholder';
@@ -2320,22 +2877,37 @@ document.querySelectorAll('[data-close-dialog]').forEach(button => {
 });
 
 window.addEventListener('storage', event => {
-  if (!['#health', '#reports'].includes(window.location.hash)) return;
+  const hash = window.location.hash;
+  if (!['#health', '#reports', '#recurring'].includes(hash)) return;
   const user = checkSession();
   if (!user) {
     routeApplication();
     return;
   }
   const financeKeyForCurrentUser = financeKeyForUser(user);
-  const watchedKeys = [financeKeyForCurrentUser, savingsGoalsKey(user), billsStorageKey(user)];
+  const recurringKeyForCurrentUser = recurringStorageKey(user);
+  const watchedKeys = [financeKeyForCurrentUser, savingsGoalsKey(user), billsStorageKey(user),
+    recurringKeyForCurrentUser];
   if (event.key === null || watchedKeys.includes(event.key)) {
     if (event.key === null || event.key === financeKeyForCurrentUser) {
       activeFinanceEmail = null;
       activateFinanceUser(user);
     }
-    showDashboard(window.location.hash);
+    showDashboard(hash);
   }
 });
+
+let lastRecurringCheckDate = localIsoDate();
+setInterval(() => {
+  const currentDate = localIsoDate();
+  if (currentDate === lastRecurringCheckDate) return;
+  lastRecurringCheckDate = currentDate;
+  const user = checkSession();
+  if (!user || data !== personal) return;
+  if (processRecurringTransactions(user, currentDate)) {
+    showDashboard(window.location.hash || '#overview');
+  }
+}, 60000);
 
 window.addEventListener('hashchange', handleDashboardHistory);
 routeApplication();
