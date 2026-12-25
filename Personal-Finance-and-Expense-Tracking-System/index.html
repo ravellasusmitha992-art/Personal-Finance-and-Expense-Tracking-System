@@ -130,6 +130,44 @@
 <p id="contribution-message" class="form-message" role="alert" aria-live="polite"></p>
 <nav><button type="button" data-close-dialog="contribution-dialog">Cancel</button><button class="primary" type="submit">Add money</button></nav>
 </form></dialog>
+
+<dialog id="bill-editor" aria-labelledby="bill-form-heading"><form id="bill-form" novalidate>
+<nav><h2 id="bill-form-heading">Add bill</h2><button type="button" data-close-dialog="bill-editor" aria-label="Close">×</button></nav>
+<label for="bill-name">Bill name</label>
+<input id="bill-name" type="text" required maxlength="80" autocomplete="off">
+<label for="bill-category">Category</label>
+<select id="bill-category" required>
+<option value="">Choose a category</option>
+<option>Rent</option><option>Electricity</option><option>Internet</option><option>Water</option>
+<option>EMI</option><option>Insurance</option><option>Other</option>
+</select>
+<label for="bill-amount">Amount (₹)</label>
+<input id="bill-amount" type="number" required min=".01" max="999999999" step=".01">
+<label for="bill-due-date">Due date</label>
+<input id="bill-due-date" type="date" required min="1900-01-01" max="9999-12-31">
+<label for="bill-frequency">Payment frequency</label>
+<select id="bill-frequency" required>
+<option>Monthly</option><option>Yearly</option><option>One-time</option>
+</select>
+<p id="bill-form-message" class="form-message" role="alert" aria-live="polite"></p>
+<nav><button type="button" data-close-dialog="bill-editor">Cancel</button><button class="primary" type="submit">Save bill</button></nav>
+</form></dialog>
+
+<dialog id="bill-payment-dialog" aria-labelledby="bill-payment-heading"><form id="bill-payment-form" novalidate>
+<nav><h2 id="bill-payment-heading">Record payment</h2><button type="button" data-close-dialog="bill-payment-dialog" aria-label="Close">×</button></nav>
+<p id="bill-payment-context"></p>
+<label for="bill-payment-date">Payment date</label>
+<input id="bill-payment-date" type="date" required>
+<p id="bill-payment-message" class="form-message" role="alert" aria-live="polite"></p>
+<nav><button type="button" data-close-dialog="bill-payment-dialog">Cancel</button><button class="primary" type="submit">Mark as paid</button></nav>
+</form></dialog>
+
+<dialog id="bill-history-dialog" aria-labelledby="bill-history-heading">
+<nav><h2 id="bill-history-heading">Payment history</h2><button type="button" data-close-dialog="bill-history-dialog" aria-label="Close">×</button></nav>
+<ol id="bill-history-list"></ol>
+<p id="bill-history-empty" class="empty" hidden>No payments have been recorded for this bill.</p>
+<button type="button" data-close-dialog="bill-history-dialog">Close</button>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>
