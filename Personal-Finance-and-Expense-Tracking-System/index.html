@@ -69,6 +69,7 @@
 <a href="#bills" class="side-link">▣ Bills & Subscriptions</a>
 <a href="#health" class="side-link">◈ Financial Health</a>
 <a href="#reports" class="side-link">▤ Reports & Analytics</a>
+<a href="#recurring" class="side-link">⟳ Recurring Transactions</a>
 </aside>
 
 <main id="overview">
@@ -168,6 +169,33 @@
 <ol id="bill-history-list"></ol>
 <p id="bill-history-empty" class="empty" hidden>No payments have been recorded for this bill.</p>
 <button type="button" data-close-dialog="bill-history-dialog">Close</button>
+</dialog>
+
+<dialog id="recurring-editor" aria-labelledby="recurring-form-heading">
+<form id="recurring-form" novalidate>
+<nav><h2 id="recurring-form-heading">Add recurring transaction</h2><button type="button" data-close-dialog="recurring-editor" aria-label="Close">×</button></nav>
+<label for="recurring-title">Transaction title</label>
+<input id="recurring-title" type="text" required maxlength="80" autocomplete="off">
+<label for="recurring-amount">Amount (₹)</label>
+<input id="recurring-amount" type="number" required min=".01" max="999999999" step=".01">
+<label for="recurring-type">Type</label>
+<select id="recurring-type" required><option>Expense</option><option>Income</option></select>
+<label for="recurring-category">Category</label>
+<select id="recurring-category" required></select>
+<label for="recurring-frequency">Frequency</label>
+<select id="recurring-frequency" required>
+<option>Daily</option><option>Weekly</option><option>Monthly</option><option>Yearly</option>
+</select>
+<label for="recurring-start-date">Start date</label>
+<input id="recurring-start-date" type="date" required min="1900-01-01" max="9999-12-31">
+<label for="recurring-end-date">End date (optional)</label>
+<input id="recurring-end-date" type="date" min="1900-01-01" max="9999-12-31">
+<p id="recurring-next-preview" class="recurring-next-preview"></p>
+<label for="recurring-description">Description (optional)</label>
+<textarea id="recurring-description" maxlength="500" rows="3"></textarea>
+<p id="recurring-form-message" class="form-message" role="alert" aria-live="polite"></p>
+<nav><button type="button" data-close-dialog="recurring-editor">Cancel</button><button class="primary" type="submit">Save recurring transaction</button></nav>
+</form>
 </dialog>
 <script src="app.js"></script>
 </body>

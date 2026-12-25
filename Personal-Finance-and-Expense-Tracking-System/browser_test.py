@@ -8,6 +8,17 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.environ.get('CHROME_EXECUTABLE'),args=['--no-sandbox'])
  t=b.new_page()
  url=Path('index.html').resolve().as_uri()
+ def add_recurring(title,amount,kind,category,frequency,start,end=''):
+  t.click('#add-recurring')
+  t.fill('#recurring-title',title)
+  t.fill('#recurring-amount',str(amount))
+  t.select_option('#recurring-type',kind)
+  t.select_option('#recurring-category',category)
+  t.select_option('#recurring-frequency',frequency)
+  t.fill('#recurring-start-date',start)
+  if end:t.fill('#recurring-end-date',end)
+  t.click('#recurring-form button[type="submit"]')
+  assert title in t.inner_text('#recurring-list')
  t.goto(url+'#health')
  legacy_date=(date.today().replace(day=1)-timedelta(days=1)).isoformat()
  legacy_month=legacy_date[:7]
@@ -386,6 +397,11 @@ with sync_playwright() as p:
  assert 'Recommendations will appear' in t.inner_text('.health-recommendations')
  assert 'Legacy paycheck' not in t.inner_text('#dashboard-placeholder')
  t.click('a[href="#reports"]')
+ t.select_option('#report-period','Monthly')
+ t.select_option('#report-year',str(date.today().year))
+ t.select_option('#report-month',str(date.today().month).zfill(2))
+ t.select_option('#report-category','All')
+ t.select_option('#report-type','All')
  assert '₹0' in t.locator('.report-summary [data-metric="income"]').inner_text()
  assert 'No transactions match the selected report filters.' in t.inner_text('.report-details')
  assert 'Legacy paycheck' not in t.inner_text('#dashboard-placeholder')
@@ -403,4 +419,130 @@ with sync_playwright() as p:
  t.locator('#list .row').filter(has_text='Tea').get_by_role('button',name='Edit').click()
  t.click('#remove')
  assert 'Tea' not in t.inner_text('#list')
+
+ t.click('a[href="#recurring"]')
+ assert t.locator('#recurring-list .recurring-empty').count() == 1
+ tomorrow=(date.today()+timedelta(days=1)).isoformat()
+ add_recurring('Future subscription','25','Expense','Other','Monthly',tomorrow)
+ future_card=t.locator('.recurring-card').filter(has_text='Future subscription')
+ assert 'Active' in future_card.inner_text()
+ assert tomorrow in future_card.inner_text()
+ future_card.get_by_role('button',name='Edit Future subscription').click()
+ t.fill('#recurring-title','Future membership')
+ t.fill('#recurring-amount','30')
+ t.select_option('#recurring-frequency','Weekly')
+ t.click('#recurring-form button[type="submit"]')
+ future_card=t.locator('.recurring-card').filter(has_text='Future membership')
+ assert 'Weekly' in future_card.inner_text()
+ future_card.get_by_role('button',name='Pause Future membership').click()
+ assert 'Paused' in t.locator('.recurring-summary [data-metric="paused"]').inner_text()
+ t.locator('.recurring-card').filter(has_text='Future membership').get_by_role('button',name='Resume Future membership').click()
+ assert 'Active' in t.locator('.recurring-card').filter(has_text='Future membership').inner_text()
+ t.on('dialog',lambda dialog:dialog.accept())
+ t.locator('.recurring-card').filter(has_text='Future membership').get_by_role('button',name='Delete Future membership').click()
+ assert 'Future membership' not in t.inner_text('#recurring-list')
+
+ t.click('#add-recurring')
+ t.fill('#recurring-title','Invalid range')
+ t.fill('#recurring-amount','10')
+ t.fill('#recurring-start-date',date.today().isoformat())
+ t.fill('#recurring-end-date',(date.today()-timedelta(days=1)).isoformat())
+ t.click('#recurring-form button[type="submit"]')
+ assert 'End date cannot be before' in t.inner_text('#recurring-form-message')
+ t.fill('#recurring-start-date','')
+ t.fill('#recurring-end-date','')
+ t.click('#recurring-form button[type="submit"]')
+ assert 'valid start date' in t.inner_text('#recurring-form-message')
+ t.click('[data-close-dialog="recurring-editor"]')
+
+ daily_start=(date.today()-timedelta(days=3)).isoformat()
+ today_text=date.today().isoformat()
+ add_recurring('Daily stipend','1.25','Income','Salary','Daily',daily_start,today_text)
+ daily_schedules=t.evaluate("JSON.parse(localStorage.getItem('personal-finance-recurring-v1:ada%40example.com'))")
+ daily_schedule=next(item for item in daily_schedules if item['title']=='Daily stipend')
+ finance_data=t.evaluate(f"JSON.parse(localStorage.getItem('{ada_finance_key}'))")
+ daily_rows=[row for row in finance_data['rows'] if row.get('recurringTransactionId')==daily_schedule['id']]
+ assert [row['date'] for row in daily_rows] == [
+  (date.today()-timedelta(days=3)).isoformat(),
+  (date.today()-timedelta(days=2)).isoformat(),
+  (date.today()-timedelta(days=1)).isoformat(),
+  today_text
+ ]
+ assert len({row['occurrenceId'] for row in daily_rows}) == 4
+ assert daily_schedule['nextDueDate'] is None
+
+ weekly_start=(date.today()-timedelta(days=15)).isoformat()
+ add_recurring('Weekly groceries','2','Expense','Food','Weekly',weekly_start)
+ monthly_start=date(date.today().year-1,1,31)
+ add_recurring('Month-end rent','450','Expense','Housing','Monthly',monthly_start.isoformat())
+ leap_year=date.today().year
+ while True:
+  try:
+   leap_start=date(leap_year,2,29)
+  except ValueError:
+   leap_year-=1
+   continue
+  if leap_start <= date.today():break
+  leap_year-=1
+ add_recurring('Leap-day income','5','Income','Interest','Yearly',leap_start.isoformat())
+
+ recurring_key='personal-finance-recurring-v1:ada%40example.com'
+ daily_id=daily_schedule['id']
+ schedules=t.evaluate(f"JSON.parse(localStorage.getItem('{recurring_key}'))")
+ weekly_schedule=next(item for item in schedules if item['title']=='Weekly groceries')
+ monthly_schedule=next(item for item in schedules if item['title']=='Month-end rent')
+ yearly_schedule=next(item for item in schedules if item['title']=='Leap-day income')
+ finance_data=t.evaluate(f"JSON.parse(localStorage.getItem('{ada_finance_key}'))")
+ def dates_for(schedule_id):
+  return sorted(row['date'] for row in finance_data['rows']
+   if row.get('recurringTransactionId')==schedule_id)
+ assert dates_for(weekly_schedule['id']) == [
+  (date.today()-timedelta(days=15)).isoformat(),
+  (date.today()-timedelta(days=8)).isoformat(),
+  (date.today()-timedelta(days=1)).isoformat()
+ ]
+ expected_monthly=[]
+ month_index=monthly_start.year*12+monthly_start.month-1
+ while True:
+  year=month_index//12
+  month=month_index%12+1
+  occurrence=date(year,month,min(31,monthrange(year,month)[1]))
+  if occurrence>date.today():break
+  expected_monthly.append(occurrence.isoformat())
+  month_index+=1
+ assert dates_for(monthly_schedule['id']) == expected_monthly
+ expected_yearly=[]
+ for year in range(leap_start.year,date.today().year+1):
+  occurrence=date(year,2,min(29,monthrange(year,2)[1]))
+  if occurrence<=date.today():expected_yearly.append(occurrence.isoformat())
+ assert dates_for(yearly_schedule['id']) == expected_yearly
+ assert all(row['date'] <= today_text for row in finance_data['rows']
+  if row.get('recurringTransactionId'))
+ original_generated=len([row for row in finance_data['rows'] if row.get('occurrenceId')])
+ t.reload()
+ t.wait_for_selector('#recurring-list')
+ finance_after_reload=t.evaluate(f"JSON.parse(localStorage.getItem('{ada_finance_key}'))")
+ assert len([row for row in finance_after_reload['rows'] if row.get('occurrenceId')]) == original_generated
+ occurrence_ids=[row['occurrenceId'] for row in finance_after_reload['rows'] if row.get('occurrenceId')]
+ assert len(occurrence_ids)==len(set(occurrence_ids))
+
+ t.click('a[href="#reports"]')
+ t.select_option('#report-period','Monthly')
+ t.select_option('#report-year',str(date.today().year))
+ t.select_option('#report-month',str(date.today().month).zfill(2))
+ t.select_option('#report-category','All')
+ t.select_option('#report-type','All')
+ assert 'Daily stipend' in t.inner_text('.report-table')
+ t.click('a[href="#recurring"]')
+ assert 'Daily stipend' in t.inner_text('#recurring-list')
+ assert int(t.locator('.recurring-summary [data-metric="active"]').inner_text()) >= 3
+
+ t.click('#logout')
+ t.fill('#login-email','grace@example.com')
+ t.fill('#login-password','program987')
+ t.click('#login-form [type="submit"]')
+ t.wait_for_selector('#app-shell:not([hidden])')
+ t.click('a[href="#recurring"]')
+ assert t.locator('#recurring-list .recurring-empty').count() == 1
+ assert 'Daily stipend' not in t.inner_text('#dashboard-placeholder')
  print('passed')
