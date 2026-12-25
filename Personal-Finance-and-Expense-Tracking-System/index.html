@@ -1,12 +1,33 @@
+
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Personal Finance and Expense Tracking System</title>
 <link rel="stylesheet" href="style.css">
-<header><strong><i>₹</i> Personal Finance</strong><button id="demo">Try demo</button></header>
-<main>
-<nav><h1>Monthly overview</h1><input type="month" id="month" aria-label="Month"><button class="primary" id="add">＋ Add transaction</button></nav>
+</head>
+<body>
+<header>
+<strong><i>₹</i> Personal Finance</strong>
+<button id="demo">Try demo</button>
+</header>
+
+<div class="app-layout">
+<aside class="sidebar">
+<h2>Dashboard</h2>
+<a href="#overview" class="side-link active">⌂ Overview</a>
+<a href="#savings" class="side-link">◎ Savings Goals</a>
+<a href="#bills" class="side-link">▣ Bills & Subscriptions</a>
+<a href="#health" class="side-link">◈ Financial Health</a>
+</aside>
+
+<main id="overview">
+<nav>
+<h1>Monthly overview</h1>
+<input type="month" id="month" aria-label="Month">
+<button class="primary" id="add">＋ Add transaction</button>
+</nav>
 <div class="grid">
 <section class="hero"><span>Net savings</span><h1 id="net"></h1><div class="pair"><div>↙ Income<h2 id="income"></h2></div><div>↗ Expenses<h2 id="expenses"></h2></div></div></section>
 <section><nav><h2>Monthly budget</h2><button id="limit">Set budget</button></nav><h2 id="available"></h2><progress id="meter" value="0"></progress><span id="usage"></span></section>
@@ -19,6 +40,8 @@
 </div>
 <footer>Personal Finance and Expense Tracking System · Saved in this browser</footer>
 </main>
+</div>
+
 <dialog id="editor"><form id="entry">
 <nav><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">×</button></nav>
 <label>Type<select id="kind"><option>Expense</option><option>Income</option></select></label>
@@ -28,9 +51,11 @@
 <label>Date<input required type="date" id="day" min="1900-01-01" max="9999-12-31"></label>
 <nav><button type="button" id="remove">Delete</button><button class="primary">Save transaction</button></nav>
 </form></dialog>
+
 <dialog id="planner"><form id="plan">
 <nav><h2>Monthly budget</h2><button type="button" onclick="this.closest('dialog').close()">×</button></nav>
 <label>Spending limit in ₹ (0 clears it)<input id="cap" required type="number" min="0" max="999999999" step=".01"></label>
 <button class="primary">Save budget</button></form></dialog>
 <script src="app.js"></script>
+</body>
 </html>
