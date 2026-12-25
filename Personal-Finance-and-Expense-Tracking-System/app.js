@@ -7,6 +7,16 @@ const paise = input => Math.round(input.valueAsNumber*100);
 const now = new Date();
 const today = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
 let healthSelectedMonth = today.slice(0,7);
+let reportState = {
+  period: 'Monthly',
+  year: Number(today.slice(0,4)),
+  month: today.slice(5,7),
+  startDate: today.slice(0,7) + '-01',
+  endDate: today,
+  category: 'All',
+  type: 'All',
+  sort: 'date-desc'
+};
 $('month').value = today.slice(0,7);
 const groups = {
   Expense:['Food','Housing','Transport','Shopping','Bills','Health','Education','Entertainment','Other'],
@@ -243,6 +253,11 @@ const dashboardPages = {
     title: 'Financial Health',
     description: 'Understand your income, expenses and overall financial progress.',
     icon: '◈'
+  },
+  '#reports': {
+    title: 'Reports & Analytics',
+    description: 'Review financial activity across selected dates.',
+    icon: '▤'
   }
 };
 
@@ -1227,6 +1242,431 @@ function renderFinancialHealthDashboard(user) {
   return section;
 }
 
+function reportDateRange() {
+  if (reportState.period === 'Monthly') {
+    const month = String(reportState.month).padStart(2, '0');
+    const start = reportState.year + '-' + month + '-01';
+    const end = reportState.year + '-' + month + '-' +
+      String(new Date(reportState.year, Number(month), 0).getDate()).padStart(2, '0');
+    return {start, end, label: new Date(reportState.year, Number(month) - 1, 1)
+      .toLocaleDateString('en-IN', {month: 'long', year: 'numeric'})};
+  }
+  if (reportState.period === 'Yearly') {
+    return {
+      start: reportState.year + '-01-01',
+      end: reportState.year + '-12-31',
+      label: String(reportState.year)
+    };
+  }
+  const start = reportState.startDate;
+  const end = reportState.endDate;
+  return {
+    start,
+    end,
+    label: validBillDate(start) && validBillDate(end) && start <= end
+      ? formatBillDate(start) + ' – ' + formatBillDate(end)
+      : 'Custom date range'
+  };
+}
+
+function reportMonthList(start, end) {
+  const [startYear, startMonth] = start.slice(0, 7).split('-').map(Number);
+  const [endYear, endMonth] = end.slice(0, 7).split('-').map(Number);
+  const count = (endYear - startYear) * 12 + endMonth - startMonth + 1;
+  const shown = Math.min(count, 24);
+  const first = monthOffset(start.slice(0, 7), Math.max(0, count - shown));
+  return Array.from({length: shown}, (_, index) => monthOffset(first, index));
+}
+
+function appendReportMetric(container, label, value, id, detail = '') {
+  const card = node('article', '', 'report-metric');
+  card.dataset.metric = id;
+  card.append(node('span', label), node('strong', value));
+  if (detail) card.append(node('small', detail));
+  container.append(card);
+}
+
+function reportChartBar(label, amount, percent, colorClass) {
+  const row = node('div', '', 'report-chart-row');
+  const heading = node('div', '', 'report-chart-heading');
+  heading.append(node('span', label), node('strong', money(amount)));
+  const track = node('div', '', 'report-chart-track');
+  track.setAttribute('role', 'progressbar');
+  track.setAttribute('aria-label', label + ' ' + money(amount));
+  track.setAttribute('aria-valuemin', '0');
+  track.setAttribute('aria-valuemax', '100');
+  track.setAttribute('aria-valuenow', String(Math.round(Math.min(100, Math.max(0, percent)))));
+  const fill = node('span', '', 'report-chart-fill ' + colorClass);
+  fill.style.width = Math.min(100, Math.max(0, percent)) + '%';
+  track.append(fill);
+  row.append(heading, track);
+  return row;
+}
+
+function reportCSVCell(value) {
+  const text = String(value === null || value === undefined ? '' : value);
+  const safe = /^[=+@-]/.test(text) ? "'" + text : text;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
+function renderReportsDashboard(user) {
+  const section = node('section', '', 'reports-dashboard');
+  section.id = 'dashboard-placeholder';
+  const titleRow = node('div', '', 'reports-heading');
+  const title = node('h1', 'Reports & Analytics');
+  title.tabIndex = -1;
+  const exportButton = node('button', 'Export report CSV', 'primary');
+  exportButton.type = 'button';
+  exportButton.id = 'report-export';
+  titleRow.append(title, exportButton);
+
+  const controls = node('div', '', 'report-controls');
+  const periodLabel = document.createElement('label');
+  periodLabel.htmlFor = 'report-period';
+  periodLabel.textContent = 'Report view';
+  const period = document.createElement('select');
+  period.id = 'report-period';
+  ['Monthly', 'Yearly', 'Custom range'].forEach(value => period.add(new Option(value, value)));
+  period.value = reportState.period;
+  periodLabel.append(period);
+
+  const yearLabel = document.createElement('label');
+  yearLabel.htmlFor = 'report-year';
+  yearLabel.textContent = 'Year';
+  const yearSelect = document.createElement('select');
+  yearSelect.id = 'report-year';
+  const currentYear = Number(today.slice(0, 4));
+  const years = new Set([currentYear, reportState.year]);
+  for (let offset = -5; offset <= 1; offset += 1) years.add(currentYear + offset);
+  data.rows.forEach(row => {
+    if (row && typeof row.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.date)) {
+      years.add(Number(row.date.slice(0, 4)));
+    }
+  });
+  Array.from(years).sort((a, b) => b - a)
+    .forEach(value => yearSelect.add(new Option(String(value), String(value))));
+  yearSelect.value = String(reportState.year);
+  yearLabel.append(yearSelect);
+
+  const monthLabel = document.createElement('label');
+  monthLabel.htmlFor = 'report-month';
+  monthLabel.textContent = 'Month';
+  const monthSelect = document.createElement('select');
+  monthSelect.id = 'report-month';
+  for (let month = 1; month <= 12; month += 1) {
+    const value = String(month).padStart(2, '0');
+    const label = new Date(2000, month - 1, 1).toLocaleDateString('en-IN', {month: 'long'});
+    monthSelect.add(new Option(label, value));
+  }
+  monthSelect.value = reportState.month;
+  monthLabel.append(monthSelect);
+
+  const startLabel = document.createElement('label');
+  startLabel.htmlFor = 'report-start';
+  startLabel.textContent = 'Start date';
+  const startInput = document.createElement('input');
+  startInput.type = 'date';
+  startInput.id = 'report-start';
+  startInput.value = reportState.startDate;
+  startInput.required = true;
+  startLabel.append(startInput);
+  const endLabel = document.createElement('label');
+  endLabel.htmlFor = 'report-end';
+  endLabel.textContent = 'End date';
+  const endInput = document.createElement('input');
+  endInput.type = 'date';
+  endInput.id = 'report-end';
+  endInput.value = reportState.endDate;
+  endInput.required = true;
+  endLabel.append(endInput);
+
+  const categoryLabel = document.createElement('label');
+  categoryLabel.htmlFor = 'report-category';
+  categoryLabel.textContent = 'Category';
+  const categorySelect = document.createElement('select');
+  categorySelect.id = 'report-category';
+  categorySelect.add(new Option('All categories', 'All'));
+  Array.from(new Set([...groups.Income, ...groups.Expense]))
+    .forEach(value => categorySelect.add(new Option(value, value)));
+  categorySelect.value = reportState.category;
+  categoryLabel.append(categorySelect);
+
+  const typeLabel = document.createElement('label');
+  typeLabel.htmlFor = 'report-type';
+  typeLabel.textContent = 'Transaction type';
+  const typeSelect = document.createElement('select');
+  typeSelect.id = 'report-type';
+  [['All types', 'All'], ['Income', 'Income'], ['Expense', 'Expense']]
+    .forEach(([label, value]) => typeSelect.add(new Option(label, value)));
+  typeSelect.value = reportState.type;
+  typeLabel.append(typeSelect);
+
+  const sortLabel = document.createElement('label');
+  sortLabel.htmlFor = 'report-sort';
+  sortLabel.textContent = 'Sort transactions';
+  const sortSelect = document.createElement('select');
+  sortSelect.id = 'report-sort';
+  [
+    ['Newest date first', 'date-desc'],
+    ['Oldest date first', 'date-asc'],
+    ['Highest amount first', 'amount-desc'],
+    ['Lowest amount first', 'amount-asc']
+  ].forEach(([label, value]) => sortSelect.add(new Option(label, value)));
+  sortSelect.value = reportState.sort;
+  sortLabel.append(sortSelect);
+
+  const customRange = reportState.period === 'Custom range';
+  monthLabel.hidden = customRange || reportState.period === 'Yearly';
+  yearLabel.hidden = customRange;
+  startLabel.hidden = !customRange;
+  endLabel.hidden = !customRange;
+  controls.append(periodLabel, yearLabel, monthLabel, startLabel, endLabel,
+    categoryLabel, typeLabel, sortLabel);
+
+  const range = reportDateRange();
+  const validRange = validBillDate(range.start) && validBillDate(range.end) &&
+    range.start <= range.end;
+  const error = node('p', validRange ? '' : 'Choose a valid start and end date; the start date must not be after the end date.',
+    'report-error');
+  error.id = 'report-error';
+  error.setAttribute('role', 'alert');
+  error.setAttribute('aria-live', 'polite');
+  error.hidden = validRange;
+  const inRange = validRange
+    ? data.rows.filter(row => row && typeof row.date === 'string' &&
+      row.date >= range.start && row.date <= range.end)
+    : [];
+  const transactions = inRange
+    .filter(row => reportState.category === 'All' || row.group === reportState.category)
+    .filter(row => reportState.type === 'All' || row.type === reportState.type);
+  const income = transactions.reduce((sum, row) =>
+    sum + (row.type === 'Income' ? row.value : 0), 0);
+  const expenses = transactions.reduce((sum, row) =>
+    sum + (row.type === 'Expense' ? row.value : 0), 0);
+  const netSavings = income - expenses;
+  const savingsRate = income > 0 ? netSavings / income * 100 : null;
+  const monthsInRange = validRange
+    ? (Number(range.end.slice(0, 4)) - Number(range.start.slice(0, 4))) * 12 +
+      Number(range.end.slice(5, 7)) - Number(range.start.slice(5, 7)) + 1
+    : 0;
+  const averageMonthlyExpenses = monthsInRange > 0 ? Math.round(expenses / monthsInRange) : 0;
+  const expenseTransactions = transactions.filter(row => row.type === 'Expense');
+  const highestExpense = expenseTransactions.reduce((highest, row) =>
+    !highest || row.value > highest.value ? row : highest, null);
+  const categoryTotals = new Map();
+  expenseTransactions.forEach(row => {
+    categoryTotals.set(row.group, (categoryTotals.get(row.group) || 0) + row.value);
+  });
+  const categoryEntries = Array.from(categoryTotals.entries()).sort((a, b) => b[1] - a[1]);
+  const highestCategory = categoryEntries[0] || null;
+
+  const summary = node('div', '', 'report-summary');
+  appendReportMetric(summary, 'Total income', money(income), 'income');
+  appendReportMetric(summary, 'Total expenses', money(expenses), 'expenses');
+  appendReportMetric(summary, 'Net savings', money(netSavings), 'net');
+  appendReportMetric(summary, 'Savings rate',
+    savingsRate === null ? 'Not available' : savingsRate.toFixed(1) + '%', 'savings-rate');
+  appendReportMetric(summary, 'Average monthly expenses', money(averageMonthlyExpenses), 'average-expenses');
+  appendReportMetric(summary, 'Highest expense transaction',
+    highestExpense ? highestExpense.note : 'No expenses',
+    'highest-expense',
+    highestExpense ? money(highestExpense.value) + ' · ' + formatBillDate(highestExpense.date) : '');
+  appendReportMetric(summary, 'Highest spending category',
+    highestCategory ? highestCategory[0] : 'No expenses',
+    'highest-category',
+    highestCategory ? money(highestCategory[1]) : '');
+
+  const chartGrid = node('div', '', 'report-chart-grid');
+  const comparison = healthPanel('Monthly income vs expense', 'report-chart-panel');
+  const categoriesByMonth = validRange
+    ? reportMonthList(range.start, range.end)
+    : [];
+  const monthlyData = categoriesByMonth.map(month => {
+    const rows = transactions.filter(row => row.date.startsWith(month));
+    return {
+      month,
+      income: rows.reduce((sum, row) => sum + (row.type === 'Income' ? row.value : 0), 0),
+      expenses: rows.reduce((sum, row) => sum + (row.type === 'Expense' ? row.value : 0), 0)
+    };
+  });
+  const comparisonMax = Math.max(1, ...monthlyData.flatMap(item => [item.income, item.expenses]));
+  if (!transactions.length) {
+    comparison.append(node('p', 'No transactions match this report selection.', 'empty'));
+  } else {
+    monthlyData.forEach(item => {
+      const monthRow = node('div', '', 'report-month-chart');
+      const monthTitle = new Date(Number(item.month.slice(0, 4)),
+        Number(item.month.slice(5, 7)) - 1, 1)
+        .toLocaleDateString('en-IN', {month: 'short', year: 'numeric'});
+      monthRow.append(node('h3', monthTitle),
+        reportChartBar('Income', item.income, item.income / comparisonMax * 100, 'report-income'),
+        reportChartBar('Expenses', item.expenses, item.expenses / comparisonMax * 100, 'report-expense'));
+      comparison.append(monthRow);
+    });
+    if (monthsInRange > 24) {
+      comparison.append(node('p', 'Charts show the latest 24 months in this range.', 'report-chart-note'));
+    }
+  }
+
+  const categoryPanel = healthPanel('Category-wise expenses', 'report-chart-panel');
+  if (!categoryEntries.length) {
+    categoryPanel.append(node('p', 'No expense categories in this selection.', 'empty'));
+  } else {
+    categoryEntries.forEach(([category, amount], index) => {
+      const bar = reportChartBar(category, amount, amount / expenses * 100, 'report-category');
+      bar.querySelector('.report-chart-fill').style.backgroundColor = colors[index % colors.length];
+      categoryPanel.append(bar);
+    });
+  }
+
+  const savingsTrend = healthPanel('Monthly savings trend', 'report-chart-panel');
+  const trendMax = Math.max(1, ...monthlyData.map(item => Math.abs(item.income - item.expenses)));
+  if (!transactions.length) {
+    savingsTrend.append(node('p', 'Savings trend will appear when transactions are recorded.', 'empty'));
+  } else {
+    monthlyData.forEach(item => {
+      const net = item.income - item.expenses;
+      const row = node('div', '', 'report-savings-row');
+      const label = new Date(Number(item.month.slice(0, 4)),
+        Number(item.month.slice(5, 7)) - 1, 1)
+        .toLocaleDateString('en-IN', {month: 'short', year: 'numeric'});
+      row.append(node('span', label), node('strong', money(net)));
+      const track = node('div', '', 'report-chart-track report-savings-track');
+      track.setAttribute('role', 'img');
+      track.setAttribute('aria-label', label + ' net savings ' + money(net));
+      const fill = node('span', '', 'report-chart-fill ' +
+        (net < 0 ? 'report-negative' : 'report-income'));
+      fill.style.width = Math.abs(net) / trendMax * 100 + '%';
+      track.append(fill);
+      row.append(track);
+      savingsTrend.append(row);
+    });
+  }
+  chartGrid.append(comparison, categoryPanel, savingsTrend);
+
+  const detailsPanel = healthPanel('Transactions in report range', 'report-details');
+  const detailsMeta = node('p', transactions.length + ' matching transaction' +
+    (transactions.length === 1 ? '' : 's') + ' · ' + range.label +
+    ' · ' + (reportState.category === 'All' ? 'all categories' : reportState.category) +
+    ' · ' + (reportState.type === 'All' ? 'all types' : reportState.type), 'report-details-meta');
+  const tableWrap = node('div', '', 'report-table-wrap');
+  const table = document.createElement('table');
+  table.className = 'report-table';
+  const thead = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+  ['Date', 'Description', 'Category', 'Type', 'Amount (INR)'].forEach(label =>
+    headerRow.append(node('th', label)));
+  thead.append(headerRow);
+  const tbody = document.createElement('tbody');
+  const sortDirection = reportState.sort.endsWith('asc') ? 1 : -1;
+  const sortedTransactions = transactions.slice().sort((a, b) => {
+    if (reportState.sort.startsWith('amount')) {
+      return sortDirection * (a.value - b.value) || a.date.localeCompare(b.date);
+    }
+    return sortDirection * a.date.localeCompare(b.date) || a.value - b.value;
+  });
+  sortedTransactions.forEach(row => {
+    const tr = document.createElement('tr');
+    tr.append(node('td', formatBillDate(row.date)), node('td', row.note),
+      node('td', row.group), node('td', row.type),
+      node('td', (row.value / 100).toFixed(2)));
+    tbody.append(tr);
+  });
+  table.append(thead, tbody);
+  tableWrap.append(table);
+  if (!sortedTransactions.length) {
+    detailsPanel.append(detailsMeta,
+      node('p', validRange ? 'No transactions match the selected report filters.' :
+        'Correct the date range to view transactions.', 'empty'));
+  } else {
+    detailsPanel.append(detailsMeta, tableWrap);
+  }
+
+  const periodSummary = {
+    income: money(income),
+    expenses: money(expenses),
+    net: money(netSavings),
+    savingsRate: savingsRate === null ? 'Not available' : savingsRate.toFixed(1) + '%',
+    averageExpenses: money(averageMonthlyExpenses),
+    highestExpense: highestExpense
+      ? highestExpense.note + ' (' + money(highestExpense.value) + ')'
+      : 'No expenses',
+    highestCategory: highestCategory
+      ? highestCategory[0] + ' (' + money(highestCategory[1]) + ')'
+      : 'No expenses'
+  };
+  exportButton.disabled = !validRange;
+  exportButton.addEventListener('click', () => {
+    const rows = [
+      ['Personal Finance Tracker - Reports & Analytics'],
+      ['Report view', reportState.period],
+      ['Date range', range.start, range.end],
+      ['Category filter', reportState.category],
+      ['Transaction type filter', reportState.type],
+      [],
+      ['Report summary', 'Value'],
+      ['Total income', periodSummary.income],
+      ['Total expenses', periodSummary.expenses],
+      ['Net savings', periodSummary.net],
+      ['Savings rate', periodSummary.savingsRate],
+      ['Average monthly expenses', periodSummary.averageExpenses],
+      ['Highest expense transaction', periodSummary.highestExpense],
+      ['Highest spending category', periodSummary.highestCategory],
+      [],
+      ['Date', 'Description', 'Category', 'Type', 'Amount (INR)'],
+      ...sortedTransactions.map(row => [
+        row.date, row.note, row.group, row.type, (row.value / 100).toFixed(2)
+      ])
+    ];
+    const csv = rows.map(row => row.map(reportCSVCell).join(',')).join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(['\ufeff', csv], {type: 'text/csv;charset=utf-8'}));
+    link.download = reportState.period === 'Monthly'
+      ? 'finance-report-' + range.start.slice(0, 7) + '.csv'
+      : reportState.period === 'Yearly'
+        ? 'finance-report-' + reportState.year + '.csv'
+        : 'finance-report-' + range.start + '-to-' + range.end + '.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+
+  section.append(titleRow, controls, error, summary, chartGrid, detailsPanel);
+  const updateReports = () => showDashboard('#reports');
+  period.addEventListener('change', () => {
+    reportState.period = period.value;
+    updateReports();
+  });
+  yearSelect.addEventListener('change', () => {
+    reportState.year = Number(yearSelect.value);
+    updateReports();
+  });
+  monthSelect.addEventListener('change', () => {
+    reportState.month = monthSelect.value;
+    updateReports();
+  });
+  startInput.addEventListener('change', () => {
+    reportState.startDate = startInput.value;
+    updateReports();
+  });
+  endInput.addEventListener('change', () => {
+    reportState.endDate = endInput.value;
+    updateReports();
+  });
+  categorySelect.addEventListener('change', () => {
+    reportState.category = categorySelect.value;
+    updateReports();
+  });
+  typeSelect.addEventListener('change', () => {
+    reportState.type = typeSelect.value;
+    updateReports();
+  });
+  sortSelect.addEventListener('change', () => {
+    reportState.sort = sortSelect.value;
+    updateReports();
+  });
+  return section;
+}
+
 function showDashboard(target) {
   const user = checkSession();
   if (!user) {
@@ -1264,6 +1704,8 @@ function showDashboard(target) {
     dashboardMain.append(renderBillsDashboard(user));
   } else if (target === '#health') {
     dashboardMain.append(renderFinancialHealthDashboard(user));
+  } else if (target === '#reports') {
+    dashboardMain.append(renderReportsDashboard(user));
   } else if (page) {
     const section = document.createElement('section');
     section.id = 'dashboard-placeholder';
@@ -1878,7 +2320,7 @@ document.querySelectorAll('[data-close-dialog]').forEach(button => {
 });
 
 window.addEventListener('storage', event => {
-  if (window.location.hash !== '#health') return;
+  if (!['#health', '#reports'].includes(window.location.hash)) return;
   const user = checkSession();
   if (!user) {
     routeApplication();
@@ -1891,7 +2333,7 @@ window.addEventListener('storage', event => {
       activeFinanceEmail = null;
       activateFinanceUser(user);
     }
-    showDashboard('#health');
+    showDashboard(window.location.hash);
   }
 });
 
