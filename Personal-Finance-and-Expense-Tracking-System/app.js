@@ -164,3 +164,70 @@ $('csv').onclick=()=>{
 $('month').onchange=resetFilters;
 $('filter').onchange=$('query').oninput=render;
 render();
+
+/* Dashboard navigation */
+const dashboardMain = document.querySelector('.app-layout main');
+const dashboardLinks = document.querySelectorAll('.side-link');
+const overviewContent = [...dashboardMain.children];
+
+const dashboardPages = {
+  '#savings': {
+    title: 'Savings Goals',
+    description: 'Track your savings targets and monitor your progress.',
+    icon: '◎'
+  },
+  '#bills': {
+    title: 'Bills & Subscriptions',
+    description: 'Manage recurring bills, payment due dates and pending payments.',
+    icon: '▣'
+  },
+  '#health': {
+    title: 'Financial Health',
+    description: 'Understand your income, expenses and overall financial progress.',
+    icon: '◈'
+  }
+};
+
+function showDashboard(target) {
+  const page = dashboardPages[target];
+
+  dashboardLinks.forEach(link => {
+    const active = link.getAttribute('href') === target;
+    link.classList.toggle('active', active);
+    if (active) {
+      link.setAttribute('aria-current', 'page');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  });
+
+  overviewContent.forEach(element => {
+    element.hidden = target !== '#overview';
+  });
+
+  const oldPage = document.getElementById('dashboard-placeholder');
+  if (oldPage) oldPage.remove();
+
+  if (page) {
+    const section = document.createElement('section');
+    section.id = 'dashboard-placeholder';
+
+    const heading = node('h1', page.icon + ' ' + page.title);
+    const message = node('p', page.description);
+    const status = node('p', 'This dashboard will be available in an upcoming update.', 'empty');
+
+    section.append(heading, message, status);
+    dashboardMain.append(section);
+  }
+}
+
+dashboardLinks.forEach(link => {
+  link.addEventListener('click', event => {
+    event.preventDefault();
+    const target = link.getAttribute('href');
+    showDashboard(target);
+    history.replaceState(null, '', target);
+  });
+});
+
+showDashboard('#overview');
