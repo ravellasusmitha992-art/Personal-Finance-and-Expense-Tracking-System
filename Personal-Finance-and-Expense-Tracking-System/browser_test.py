@@ -427,7 +427,11 @@ with sync_playwright() as p:
  add_recurring('Future subscription','25','Expense','Other','Monthly',tomorrow)
  future_card=t.locator('.recurring-card').filter(has_text='Future subscription')
  assert 'Active' in future_card.inner_text()
- assert tomorrow in future_card.inner_text()
+ assert 'Next due' in future_card.inner_text()
+ future_schedule=next(item for item in t.evaluate(
+  "JSON.parse(localStorage.getItem('personal-finance-recurring-v1:ada%40example.com'))")
+  if item['title']=='Future subscription')
+ assert future_schedule['nextDueDate']==tomorrow
  future_card.get_by_role('button',name='Edit Future subscription').click()
  t.fill('#recurring-title','Future membership')
  t.fill('#recurring-amount','30')
