@@ -8,6 +8,8 @@ The Savings Goals dashboard supports creating, editing, contributing to, and del
 
 The Bills & Subscriptions dashboard tracks one-time and recurring monthly or yearly bills. Payments are recorded by bill occurrence, and recurring bills advance to their next due date after payment. Bills and payment history are also stored separately for each signed-in account in this browser.
 
+The Financial Health dashboard summarizes the selected month’s transactions and budget, recent spending trends, savings goals, and overdue bills. Its score is an educational indicator based only on available factors. The former unscoped transaction/budget record is copied to the first account that signs in after this update; the legacy key is retained, and subsequent accounts use separate finance records.
+
 This is an educational frontend-only demo, not secure authentication. Browser storage and client-side password hashing cannot protect accounts against someone with access to the browser or its data. A production system requires a secure backend, server-side password verification, and appropriate security controls. Transaction, budget, savings-goal, bill, and payment-history data remains unencrypted in browser local storage; use a trusted device and export transaction records regularly. File storage can vary by browser and file location. Clearing browser data, moving the folder or switching profiles can make records unavailable. CSV files exclude budgets, savings goals, bills, and payment history. There is no cloud sync or CSV import.
 
 Try demo creates temporary sample entries for the selected month. Exit demo returns to your own records. Monthly savings equal income minus expenses for that month. Search and type filters affect the transaction list and CSV export only.

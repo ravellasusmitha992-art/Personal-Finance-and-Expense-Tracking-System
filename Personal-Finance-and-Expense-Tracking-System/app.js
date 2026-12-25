@@ -1,10 +1,12 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const key = 'personal-finance-v1';
+const financeMigrationOwnerKey = 'personal-finance-v1-owner';
 const money = cents => (cents/100).toLocaleString('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:cents%100?2:0});
 const paise = input => Math.round(input.valueAsNumber*100);
 const now = new Date();
 const today = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+let healthSelectedMonth = today.slice(0,7);
 $('month').value = today.slice(0,7);
 const groups = {
   Expense:['Food','Housing','Transport','Shopping','Bills','Health','Education','Entertainment','Other'],
@@ -12,6 +14,9 @@ const groups = {
 };
 const colors=['#5749db','#1ab79d','#ffaf53','#ee7090','#699cea','#b27acf','#577b83','#bb723a','#83919b'];
 let personal={rows:[],limits:{}};
+let activeFinanceEmail=null;
+let financeStorageKey=key;
+let financeDataError='';
 let writable=true;
 try {
   personal=JSON.parse(localStorage.getItem(key)) || personal;
@@ -24,7 +29,7 @@ function save(next){
   if(data===personal){
     try {
       if(!writable) throw Error();
-      localStorage.setItem(key,JSON.stringify(next));
+      localStorage.setItem(financeStorageKey,JSON.stringify(next));
       personal=next;
     } catch {
       alert('Unable to save. Check browser storage settings and available space.');
@@ -89,6 +94,59 @@ function resetFilters(){
   $('query').value='';
   $('filter').selectedIndex=0;
   render();
+}
+function financeKeyForUser(user){
+  return key+':'+encodeURIComponent(user.email);
+}
+function isFinanceData(value){
+  return value && Array.isArray(value.rows) && value.limits &&
+    typeof value.limits==='object' && !Array.isArray(value.limits);
+}
+function activateFinanceUser(user){
+  if(activeFinanceEmail===user.email) return !financeDataError;
+  const accountKey=financeKeyForUser(user);
+  try{
+    const saved=localStorage.getItem(accountKey);
+    let next;
+    if(saved!==null){
+      next=JSON.parse(saved);
+      if(!localStorage.getItem(financeMigrationOwnerKey)){
+        localStorage.setItem(financeMigrationOwnerKey,user.email);
+      }
+    }else{
+      const owner=localStorage.getItem(financeMigrationOwnerKey);
+      if(!owner || owner===user.email){
+        const legacy=localStorage.getItem(key);
+        next=legacy===null?{rows:[],limits:{}}:JSON.parse(legacy);
+        if(!isFinanceData(next)) throw Error('Finance data is invalid.');
+        if(!owner) localStorage.setItem(financeMigrationOwnerKey,user.email);
+        localStorage.setItem(accountKey,JSON.stringify(next));
+      }else{
+        next={rows:[],limits:{}};
+      }
+    }
+    if(!isFinanceData(next)) throw Error('Finance data is invalid.');
+    personal=next;
+    data=personal;
+    financeStorageKey=accountKey;
+    activeFinanceEmail=user.email;
+    financeDataError='';
+    writable=true;
+    $('demo').textContent='Try demo';
+    document.querySelector('footer').textContent='Personal Finance and Expense Tracking System · Saved in this browser';
+    resetFilters();
+    return true;
+  }catch(error){
+    personal={rows:[],limits:{}};
+    data=personal;
+    financeStorageKey=accountKey;
+    activeFinanceEmail=user.email;
+    financeDataError='Unable to load this account’s transaction and budget data.';
+    writable=false;
+    resetFilters();
+    alert(financeDataError+' Check browser storage and existing finance data.');
+    return false;
+  }
 }
 $('demo').onclick=()=>{
   if(data===personal){
@@ -810,12 +868,372 @@ function openBillHistory(bill) {
   $('bill-history-dialog').showModal();
 }
 
+function monthOffset(value, offset) {
+  const [year, month] = value.split('-').map(Number);
+  const date = new Date(year, month - 1 + offset, 1);
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+}
+
+function healthMonthTotals(rows, month) {
+  return rows.reduce((totals, row) => {
+    if (!row || typeof row.date !== 'string' || !row.date.startsWith(month)) return totals;
+    if (!Number.isFinite(row.value)) return totals;
+    if (row.type === 'Income') totals.income += row.value;
+    if (row.type === 'Expense') totals.expenses += row.value;
+    return totals;
+  }, {income: 0, expenses: 0});
+}
+
+function appendHealthSummary(container, label, value, id) {
+  const card = node('article', '', 'health-summary-card');
+  card.dataset.metric = id;
+  card.append(node('span', label), node('strong', value));
+  container.append(card);
+}
+
+function healthPanel(title, className = '') {
+  const panel = node('section', '', 'health-panel ' + className);
+  panel.append(node('h2', title));
+  return panel;
+}
+
+function appendHealthMetric(container, label, value) {
+  const metric = node('div', '', 'health-mini-metric');
+  metric.append(node('span', label), node('strong', value));
+  container.append(metric);
+}
+
+function healthBar(label, displayValue, percentage, color = '') {
+  const row = node('div', '', 'health-bar-row');
+  const heading = node('div', '', 'health-bar-heading');
+  heading.append(node('span', label), node('strong', displayValue));
+  const track = node('div', '', 'health-bar-track');
+  track.setAttribute('role', 'progressbar');
+  track.setAttribute('aria-label', label);
+  track.setAttribute('aria-valuemin', '0');
+  track.setAttribute('aria-valuemax', '100');
+  track.setAttribute('aria-valuenow', String(Math.round(Math.min(100, Math.max(0, percentage)))));
+  const fill = node('span', '', 'health-bar-fill' + (color ? ' ' + color : ''));
+  fill.style.width = Math.min(100, Math.max(0, percentage)) + '%';
+  track.append(fill);
+  row.append(heading, track);
+  return row;
+}
+
+function renderFinancialHealthDashboard(user) {
+  const section = node('section', '', 'health-dashboard');
+  section.id = 'dashboard-placeholder';
+  const heading = node('div', '', 'health-heading');
+  const title = node('h1', 'Financial Health');
+  title.tabIndex = -1;
+  const monthLabel = document.createElement('label');
+  monthLabel.htmlFor = 'health-month';
+  monthLabel.textContent = 'Report month';
+  const monthInput = document.createElement('input');
+  monthInput.id = 'health-month';
+  monthInput.type = 'month';
+  monthInput.value = healthSelectedMonth;
+  monthLabel.append(monthInput);
+  heading.append(title, monthLabel);
+
+  const month = monthInput.value || today.slice(0, 7);
+  const reportData = data;
+  const monthRows = reportData.rows.filter(row =>
+    row && typeof row.date === 'string' && row.date.startsWith(month));
+  const totals = healthMonthTotals(monthRows, month);
+  const net = totals.income - totals.expenses;
+  const savingsRate = totals.income > 0 ? net / totals.income * 100 : null;
+  const budget = financeDataError ? 0 : Number(reportData.limits[month]) || 0;
+  const budgetUtilization = budget > 0 ? totals.expenses / budget * 100 : null;
+
+  let bills = [];
+  let billsLoaded = true;
+  try {
+    bills = readBills(user);
+  } catch {
+    billsLoaded = false;
+  }
+  const overdueBills = billsLoaded
+    ? bills.filter(bill => billStatus(bill) === 'Overdue')
+    : [];
+  const overdueAmount = overdueBills.reduce((sum, bill) => sum + bill.amountPaise, 0);
+
+  let goals = [];
+  let goalsLoaded = true;
+  try {
+    goals = readSavingsGoals(user);
+  } catch {
+    goalsLoaded = false;
+  }
+  const activeGoals = goals.filter(goal => goal.savedPaise < goal.targetPaise);
+  const goalsRemaining = activeGoals.reduce((sum, goal) =>
+    sum + goal.targetPaise - goal.savedPaise, 0);
+  const warning = node('p', '', 'health-data-warning');
+  warning.setAttribute('role', 'status');
+  warning.setAttribute('aria-live', 'polite');
+  if (financeDataError) {
+    warning.textContent = financeDataError + ' Health calculations are unavailable until the data can be loaded.';
+  } else if (!billsLoaded || !goalsLoaded) {
+    warning.textContent = [
+      !billsLoaded ? 'Bill data could not be loaded.' : '',
+      !goalsLoaded ? 'Savings goal data could not be loaded.' : ''
+    ].filter(Boolean).join(' ');
+  } else {
+    warning.hidden = true;
+  }
+
+  const summary = node('div', '', 'health-summary');
+  appendHealthSummary(summary, 'Total income', financeDataError ? 'Unavailable' : money(totals.income), 'income');
+  appendHealthSummary(summary, 'Total expenses', financeDataError ? 'Unavailable' : money(totals.expenses), 'expenses');
+  appendHealthSummary(summary, 'Net savings', financeDataError ? 'Unavailable' : money(net), 'net');
+  appendHealthSummary(summary, 'Savings rate',
+    savingsRate === null ? 'Not available' : savingsRate.toFixed(1) + '%', 'savings-rate');
+
+  const comparison = healthPanel('Monthly income vs expenses', 'health-comparison');
+  const maxCashFlow = Math.max(totals.income, totals.expenses, 1);
+  if (financeDataError) {
+    comparison.append(node('p', 'Transaction data is unavailable for this account.', 'empty'));
+  } else if (totals.income === 0 && totals.expenses === 0) {
+    comparison.append(node('p', 'No income or expense transactions are recorded for this month.', 'empty'));
+  } else {
+    comparison.append(
+      healthBar('Income', money(totals.income), totals.income / maxCashFlow * 100, 'income-fill'),
+      healthBar('Expenses', money(totals.expenses), totals.expenses / maxCashFlow * 100, 'expense-fill')
+    );
+  }
+
+  const budgetPanel = healthPanel('Budget health', 'health-budget');
+  const budgetMetrics = node('div', '', 'health-budget-metrics');
+  appendHealthMetric(budgetMetrics, 'Monthly budget',
+    financeDataError ? 'Unavailable' : budget > 0 ? money(budget) : 'Not set');
+  appendHealthMetric(budgetMetrics, 'Amount spent', financeDataError ? 'Unavailable' : money(totals.expenses));
+  const remainingBudget = budget - totals.expenses;
+  appendHealthMetric(budgetMetrics, 'Remaining budget',
+    financeDataError ? 'Unavailable' : budget <= 0 ? 'Not available' : remainingBudget >= 0
+      ? money(remainingBudget)
+      : money(Math.abs(remainingBudget)) + ' over budget');
+  appendHealthMetric(budgetMetrics, 'Utilization',
+    budgetUtilization === null ? 'Not available' : budgetUtilization.toFixed(1) + '%');
+  budgetPanel.append(budgetMetrics);
+  if (!financeDataError && budgetUtilization !== null) {
+    budgetPanel.append(healthBar('Budget used', budgetUtilization.toFixed(1) + '%',
+      budgetUtilization, budgetUtilization > 100 ? 'expense-fill' : ''));
+  }
+  const budgetWarning = node('p', '', 'health-warning');
+  budgetWarning.setAttribute('role', 'status');
+  budgetWarning.setAttribute('aria-live', 'polite');
+  if (financeDataError) {
+    budgetWarning.textContent = 'Budget information is unavailable for this account.';
+    budgetWarning.classList.add('neutral');
+  } else if (budget <= 0) {
+    budgetWarning.textContent = 'No monthly budget is set for this report month.';
+    budgetWarning.classList.add('neutral');
+  } else if (budgetUtilization > 100) {
+    budgetWarning.textContent = 'Spending exceeds this month’s budget by ' +
+      money(totals.expenses - budget) + '.';
+  } else if (budgetUtilization >= 80) {
+    budgetWarning.textContent = 'Budget warning: ' + budgetUtilization.toFixed(1) +
+      '% of the monthly budget has been used.';
+  } else {
+    budgetWarning.textContent = 'Spending is below the 80% budget warning threshold.';
+    budgetWarning.classList.add('neutral');
+  }
+  budgetPanel.append(budgetWarning);
+
+  const categories = {};
+  monthRows.forEach(row => {
+    if (row.type === 'Expense') categories[row.group] = (categories[row.group] || 0) + row.value;
+  });
+  const categoryEntries = Object.entries(categories).sort((a, b) => b[1] - a[1]);
+  const highestCategory = categoryEntries[0] || null;
+  const categoryPanel = healthPanel('Spending by category', 'health-categories');
+  if (financeDataError) {
+    categoryPanel.append(node('p', 'Spending data is unavailable for this account.', 'empty'));
+  } else if (!categoryEntries.length) {
+    categoryPanel.append(node('p', 'No expenses are recorded for this month.', 'empty'));
+  } else {
+    categoryEntries.forEach(([category, amount], index) => {
+      categoryPanel.append(healthBar(category, money(amount),
+        amount / totals.expenses * 100, 'category-fill'));
+      const bar = categoryPanel.lastElementChild.querySelector('.health-bar-fill');
+      bar.style.backgroundColor = colors[index % colors.length];
+    });
+    categoryPanel.append(node('p', 'Highest spending category: ' + highestCategory[0] +
+      ' (' + money(highestCategory[1]) + ').', 'health-highlight'));
+  }
+
+  const trendPanel = healthPanel('Monthly income and expense trends', 'health-trends');
+  const trendMonths = Array.from({length: 6}, (_, index) => monthOffset(month, index - 5));
+  const trendValues = trendMonths.map(trendMonth => ({
+    month: trendMonth,
+    totals: healthMonthTotals(reportData.rows, trendMonth)
+  }));
+  const trendMax = Math.max(1, ...trendValues.flatMap(item =>
+    [item.totals.income, item.totals.expenses]));
+  trendValues.forEach(item => {
+    const row = node('div', '', 'health-trend-row');
+    const dateParts = item.month.split('-').map(Number);
+    const label = new Date(dateParts[0], dateParts[1] - 1, 1)
+      .toLocaleDateString('en-IN', {month: 'short', year: '2-digit'});
+    const monthHeading = node('div', '', 'health-trend-heading');
+    monthHeading.append(node('strong', label),
+      node('span', 'Income ' + money(item.totals.income) + ' · Expenses ' + money(item.totals.expenses)));
+    const bars = node('div', '', 'health-trend-bars');
+    [['Income', item.totals.income, 'income-fill'],
+      ['Expenses', item.totals.expenses, 'expense-fill']].forEach(([name, amount, fillClass]) => {
+      const track = node('div', '', 'health-trend-track');
+      track.setAttribute('role', 'img');
+      track.setAttribute('aria-label', name + ' ' + money(amount));
+      const fill = node('span', '', fillClass);
+      fill.style.width = (amount / trendMax * 100) + '%';
+      track.append(fill);
+      bars.append(track);
+    });
+    row.append(monthHeading, bars);
+    trendPanel.append(row);
+  });
+  if (financeDataError) {
+    trendPanel.append(node('p', 'Transaction history is unavailable for this account.', 'empty'));
+  } else if (!reportData.rows.length) {
+    trendPanel.append(node('p', 'Trend history will appear after transactions are recorded.', 'empty'));
+  }
+
+  const scorePanel = healthPanel('Financial health score', 'health-score-panel');
+  const scoreComponents = [];
+  let scorePossible = 0;
+  let scorePoints = 0;
+  if (totals.income > 0) {
+    const points = Math.max(0, Math.min(50, savingsRate / 20 * 50));
+    scoreComponents.push(['Savings rate', points, 50,
+      'Up to 50 points: 0 points at 0% or below; 50 points at 20% or higher.']);
+    scorePossible += 50;
+    scorePoints += points;
+  }
+  if (budget > 0) {
+    const points = budgetUtilization <= 80 ? 30
+      : Math.max(0, Math.min(30, (100 - budgetUtilization) / 20 * 30));
+    scoreComponents.push(['Budget usage', points, 30,
+      'Up to 30 points: full credit at 80% usage or lower; zero at 100% or higher.']);
+    scorePossible += 30;
+    scorePoints += points;
+  }
+  if (billsLoaded && bills.length > 0) {
+    const points = Math.max(0, 20 - overdueBills.length * 5);
+    scoreComponents.push(['Recorded overdue bills', points, 20,
+      'Up to 20 points: 5 points are deducted for each overdue bill, to a minimum of zero.']);
+    scorePossible += 20;
+    scorePoints += points;
+  }
+  const scoreAvailable = totals.income > 0 && scoreComponents.length >= 2 && !financeDataError;
+  const score = scoreAvailable ? Math.round(scorePoints / scorePossible * 100) : null;
+  const scoreTop = node('div', '', 'health-score-top');
+  const scoreCircle = node('div', scoreAvailable ? String(score) : '—', 'health-score-circle');
+  scoreCircle.setAttribute('role', 'img');
+  scoreCircle.setAttribute('aria-label', scoreAvailable
+    ? 'Financial health score ' + score + ' out of 100'
+    : 'Financial health score unavailable');
+  if (scoreAvailable) {
+    scoreCircle.style.background = 'conic-gradient(#5146db ' + score + '%, #e9eaf2 ' + score + '%)';
+  }
+  const scoreSummary = node('p', scoreAvailable
+    ? 'Score out of 100 using the available factors below.'
+    : 'Insufficient data for a reliable score. Record monthly income and at least a budget or bills to include multiple factors.',
+  scoreAvailable ? 'health-score-caption' : 'health-score-caption empty');
+  scoreTop.append(scoreCircle, scoreSummary);
+  scorePanel.append(scoreTop);
+  const scoreBreakdown = node('ul', '', 'health-score-breakdown');
+  scoreComponents.forEach(([name, points, maxPoints, explanation]) => {
+    const item = node('li');
+    item.append(node('strong', name + ': ' + points.toFixed(1) + '/' + maxPoints),
+      node('span', explanation));
+    scoreBreakdown.append(item);
+  });
+  if (!scoreComponents.some(([name]) => name === 'Savings rate')) {
+    scoreBreakdown.append(node('li', 'Savings rate is not scored because this month has no recorded income.'));
+  }
+  if (!scoreComponents.some(([name]) => name === 'Budget usage')) {
+    scoreBreakdown.append(node('li', financeDataError
+      ? 'Budget usage is not scored because budget data is unavailable.'
+      : 'Budget usage is not scored because no monthly budget is set.'));
+  }
+  if (!scoreComponents.some(([name]) => name === 'Recorded overdue bills')) {
+    scoreBreakdown.append(node('li', billsLoaded
+      ? 'Overdue bills are not scored until bills are recorded.'
+      : 'Overdue bills could not be scored because bill data is unavailable.'));
+  }
+  scorePanel.append(scoreBreakdown,
+    node('p', 'Available factor weights are normalized to 100. The score is a demo indicator, not financial advice.',
+      'health-score-note'));
+
+  const goalPanel = healthPanel('Savings goal progress', 'health-goals');
+  if (!goalsLoaded) {
+    goalPanel.append(node('p', 'Savings goal data is unavailable.', 'empty'));
+  } else if (!goals.length) {
+    goalPanel.append(node('p', 'No savings goals are recorded for this account.', 'empty'));
+  } else {
+    const goalSummary = node('div', '', 'health-goal-summary');
+    appendHealthMetric(goalSummary, 'Goals', String(goals.length));
+    appendHealthMetric(goalSummary, 'Completed', String(goals.length - activeGoals.length));
+    appendHealthMetric(goalSummary, 'Remaining across active goals', money(goalsRemaining));
+    goalPanel.append(goalSummary);
+  }
+
+  const recommendationsPanel = healthPanel('Recommendations', 'health-recommendations');
+  const recommendations = [];
+  if (!financeDataError) {
+    if (overdueBills.length) {
+      recommendations.push('Prioritize ' + overdueBills.length + ' overdue bill' +
+        (overdueBills.length === 1 ? '' : 's') + ' totaling ' + money(overdueAmount) + '.');
+    }
+    if (budgetUtilization !== null && budgetUtilization >= 80) {
+      recommendations.push('Review spending: ' + budgetUtilization.toFixed(1) +
+        '% of this month’s budget has been used.');
+    }
+    if (highestCategory && totals.expenses > 0 &&
+        highestCategory[1] / totals.expenses >= 0.3) {
+      recommendations.push(highestCategory[0] + ' is the largest expense category at ' +
+        money(highestCategory[1]) + '. Review that category for possible savings.');
+    }
+    if (savingsRate !== null && savingsRate < 10) {
+      recommendations.push('Your savings rate is ' + savingsRate.toFixed(1) +
+        '%. Consider setting aside a larger portion of monthly income.');
+    }
+    if (goalsLoaded && activeGoals.length && goalsRemaining > 0) {
+      recommendations.push(money(goalsRemaining) + ' remains across ' + activeGoals.length +
+        ' active savings goal' + (activeGoals.length === 1 ? '' : 's') + '.');
+    }
+  }
+  if (recommendations.length) {
+    const list = node('ul', '', 'health-recommendation-list');
+    recommendations.forEach(recommendation => list.append(node('li', recommendation)));
+    recommendationsPanel.append(list);
+  } else {
+    recommendationsPanel.append(node('p',
+      financeDataError
+        ? 'Recommendations are unavailable because transaction and budget data could not be loaded.'
+        : monthRows.length
+          ? 'No specific recommendations are indicated by the recorded data for this month.'
+          : 'Recommendations will appear when this month has income or expense activity.',
+      'empty'));
+  }
+
+  const grid = node('div', '', 'health-grid');
+  grid.append(comparison, budgetPanel, categoryPanel, trendPanel, scorePanel, goalPanel, recommendationsPanel);
+  section.append(heading, warning, summary, grid);
+  monthInput.addEventListener('change', () => {
+    healthSelectedMonth = monthInput.value || today.slice(0, 7);
+    showDashboard('#health');
+  });
+  return section;
+}
+
 function showDashboard(target) {
   const user = checkSession();
   if (!user) {
     showAuth('login');
     return;
   }
+  activateFinanceUser(user);
 
   const page = dashboardPages[target];
   if (target === '#overview') {
@@ -844,6 +1262,8 @@ function showDashboard(target) {
     dashboardMain.append(renderSavingsDashboard(user));
   } else if (target === '#bills') {
     dashboardMain.append(renderBillsDashboard(user));
+  } else if (target === '#health') {
+    dashboardMain.append(renderFinancialHealthDashboard(user));
   } else if (page) {
     const section = document.createElement('section');
     section.id = 'dashboard-placeholder';
@@ -1123,6 +1543,11 @@ function logout() {
     return;
   }
   $('user-name').textContent = '';
+  activeFinanceEmail=null;
+  financeStorageKey=key;
+  personal={rows:[],limits:{}};
+  data=personal;
+  financeDataError='';
   pendingLoginMessage = 'You have been logged out.';
   pendingLoginSuccess = true;
   const alreadyOnLogin = window.location.hash === '#login';
@@ -1450,6 +1875,24 @@ document.querySelectorAll('[data-close-dialog]').forEach(button => {
     const dialog = $(button.dataset.closeDialog);
     if (dialog.open) dialog.close();
   });
+});
+
+window.addEventListener('storage', event => {
+  if (window.location.hash !== '#health') return;
+  const user = checkSession();
+  if (!user) {
+    routeApplication();
+    return;
+  }
+  const financeKeyForCurrentUser = financeKeyForUser(user);
+  const watchedKeys = [financeKeyForCurrentUser, savingsGoalsKey(user), billsStorageKey(user)];
+  if (event.key === null || watchedKeys.includes(event.key)) {
+    if (event.key === null || event.key === financeKeyForCurrentUser) {
+      activeFinanceEmail = null;
+      activateFinanceUser(user);
+    }
+    showDashboard('#health');
+  }
 });
 
 window.addEventListener('hashchange', handleDashboardHistory);

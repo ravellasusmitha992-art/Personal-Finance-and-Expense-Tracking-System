@@ -2,11 +2,19 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 from calendar import monthrange
 from datetime import date, timedelta
+import json
 with sync_playwright() as p:
  b=p.chromium.launch(args=['--no-sandbox'])
  t=b.new_page()
  url=Path('index.html').resolve().as_uri()
  t.goto(url+'#health')
+ legacy_date=(date.today().replace(day=1)-timedelta(days=1)).isoformat()
+ legacy_month=legacy_date[:7]
+ legacy_data={
+  'rows':[{'note':'Legacy paycheck','value':40000,'type':'Income','date':legacy_date,'group':'Salary'}],
+  'limits':{legacy_month:50000}
+ }
+ t.evaluate('(value)=>localStorage.setItem("personal-finance-v1",value)',json.dumps(legacy_data))
  assert t.is_visible('#auth-view')
  assert t.locator('#app-shell').is_hidden()
  t.click('a[href="#register"]')
@@ -41,6 +49,11 @@ with sync_playwright() as p:
  t.wait_for_selector('#app-shell:not([hidden])')
  assert t.inner_text('#user-name') == 'Ada Lovelace'
  assert t.evaluate("sessionStorage.getItem('personal-finance-session-v1')") == 'ada@example.com'
+ ada_finance_key='personal-finance-v1:ada%40example.com'
+ migrated_finance=t.evaluate(f"JSON.parse(localStorage.getItem('{ada_finance_key}'))")
+ assert migrated_finance['rows'][0]['note'] == 'Legacy paycheck'
+ assert migrated_finance['limits'][legacy_month] == 50000
+ assert t.evaluate("localStorage.getItem('personal-finance-v1') !== null")
  t.reload()
  assert t.is_visible('#app-shell')
  assert t.inner_text('#user-name') == 'Ada Lovelace'
@@ -230,11 +243,18 @@ with sync_playwright() as p:
  assert t.locator('#bill-list .bill-card').count() == 3
  t.locator('.bill-card').filter(has_text='Annual cover revised').get_by_role('button',name='Delete Annual cover revised').click()
  assert 'Annual cover revised' not in t.inner_text('#bill-list')
+ t.click('#add-bill')
+ t.fill('#bill-name','Water arrears')
+ t.select_option('#bill-category','Water')
+ t.fill('#bill-amount','10')
+ t.fill('#bill-due-date',(date.today()-timedelta(days=2)).isoformat())
+ t.select_option('#bill-frequency','One-time')
+ t.click('#bill-form button.primary')
  t.reload()
  assert 'Power bill' in t.inner_text('#bill-list')
  assert 'Gym membership' in t.inner_text('#bill-list')
  saved_bills=t.evaluate(f"JSON.parse(localStorage.getItem('{bill_storage_key}'))")
- assert len(saved_bills) == 2
+ assert len(saved_bills) == 3
  t.click('#logout')
  t.fill('#login-email','grace@example.com')
  t.fill('#login-password','program987')
@@ -267,12 +287,59 @@ with sync_playwright() as p:
  t.fill('#cap','20')
  t.click('#plan button.primary')
  assert 'over budget' in t.inner_text('#available')
+ t.click('#add')
+ t.select_option('#kind','Income')
+ t.fill('#note','Salary')
+ t.fill('#amount','100')
+ t.click('#entry .primary')
+ t.click('a[href="#health"]')
+ health_summary=t.locator('.health-summary')
+ assert '₹100' in health_summary.locator('[data-metric="income"]').inner_text()
+ assert '₹21' in health_summary.locator('[data-metric="expenses"]').inner_text()
+ assert '₹79' in health_summary.locator('[data-metric="net"]').inner_text()
+ assert '79.0%' in health_summary.locator('[data-metric="savings-rate"]').inner_text()
+ assert '105.0%' in t.locator('.health-budget').inner_text()
+ assert 'exceeds' in t.inner_text('.health-warning')
+ assert 'Food' in t.inner_text('.health-categories')
+ assert 'Financial health score 65 out of 100' in t.locator('.health-score-circle').get_attribute('aria-label')
+ assert 'Prioritize 1 overdue bill' in t.inner_text('.health-recommendations')
+ assert 'Review spending' in t.inner_text('.health-recommendations')
+ assert 'Legacy paycheck' not in t.inner_text('.health-summary')
+ assert '₹400' in t.inner_text('.health-trends')
+ t.click('a[href="#overview"]')
+ t.click('#limit')
+ t.fill('#cap','25')
+ t.click('#plan button.primary')
+ t.click('a[href="#health"]')
+ assert '84.0%' in t.locator('.health-budget').inner_text()
+ assert 'Budget warning' in t.inner_text('.health-warning')
+ assert 'Financial health score 89 out of 100' in t.locator('.health-score-circle').get_attribute('aria-label')
+ t.set_viewport_size({'width':390,'height':844})
+ assert t.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+ t.set_viewport_size({'width':1280,'height':900})
+ t.click('#logout')
+ t.fill('#login-email','grace@example.com')
+ t.fill('#login-password','program987')
+ t.click('#login-form [type="submit"]')
+ t.wait_for_selector('#app-shell:not([hidden])')
+ t.click('a[href="#health"]')
+ assert 'Not available' in t.locator('.health-summary').locator('[data-metric="savings-rate"]').inner_text()
+ assert 'Insufficient data' in t.inner_text('.health-score-panel')
+ assert 'Not set' in t.inner_text('.health-budget')
+ assert 'Recommendations will appear' in t.inner_text('.health-recommendations')
+ assert 'Legacy paycheck' not in t.inner_text('#dashboard-placeholder')
+ t.click('#logout')
+ t.fill('#login-email','ada@example.com')
+ t.fill('#login-password','finance123')
+ t.click('#login-form [type="submit"]')
+ t.wait_for_selector('#app-shell:not([hidden])')
+ t.click('a[href="#overview"]')
  with t.expect_download() as d:t.click('#csv')
  assert '21.00' in d.value.path().read_text()
  t.fill('#month','2020-02')
  assert 'Tea' not in t.inner_text('#list')
  t.reload()
- t.click('#list button')
+ t.locator('#list .row').filter(has_text='Tea').get_by_role('button',name='Edit').click()
  t.click('#remove')
  assert 'Tea' not in t.inner_text('#list')
  print('passed')
