@@ -190,6 +190,9 @@ const dashboardPages = {
 
 function showDashboard(target) {
   const page = dashboardPages[target];
+  if (target === '#overview') {
+  document.title = 'Personal Finance Tracker';
+}
 
   dashboardLinks.forEach(link => {
     const active = link.getAttribute('href') === target;
@@ -200,6 +203,7 @@ function showDashboard(target) {
       link.removeAttribute('aria-current');
     }
   });
+  heading.focus();
 
   overviewContent.forEach(element => {
     element.hidden = target !== '#overview';
@@ -211,11 +215,17 @@ function showDashboard(target) {
   if (page) {
     const section = document.createElement('section');
     section.id = 'dashboard-placeholder';
+const heading = node('h1', page.icon + ' ' + page.title);
+heading.setAttribute('tabindex', '-1');
 
-    const heading = node('h1', page.icon + ' ' + page.title);
-    const message = node('p', page.description);
-    const status = node('p', 'This dashboard will be available in an upcoming update.', 'empty');
+const message = node('p', page.description);
+const status = node(
+  'p',
+  'This dashboard will be available in an upcoming update.',
+  'empty'
+);
 
+document.title = `${page.title} | Personal Finance Tracker`;
     section.append(heading, message, status);
     dashboardMain.append(section);
   }
