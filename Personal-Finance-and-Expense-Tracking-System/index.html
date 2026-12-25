@@ -99,7 +99,7 @@
 <dialog id="editor"><form id="entry">
 <nav><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">×</button></nav>
 <label>Type<select id="kind"><option>Expense</option><option>Income</option></select></label>
-<label>Description<input id="note" autocapitalize="sentences" spellcheck="true" required maxlength="80" pattern=".*\S.*" placeholder="e.g. Weekly groceries"></label>
+<label>Description<input id="note" autocapitalize="sentences" spellcheck="true" enterkeyhint="done" required maxlength="80" pattern=".*\S.*" placeholder="e.g. Weekly groceries"></label>
 <label>Amount (₹)<input id="amount" type="number" inputmode="decimal" placeholder="e.g. 1500" required min=".01" max="999999999" step=".01"></label>
 <label>Category<select id="category"></select></label>
 <label>Date<input required type="date" id="day" min="1900-01-01" max="9999-12-31"></label>
