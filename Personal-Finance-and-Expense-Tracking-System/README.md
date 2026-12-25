@@ -1,10 +1,14 @@
-# Personal Finance and Expense Tracking System
+# Personal Finance Tracker
 
-Extract the entire folder and open index.html in Chrome or Edge. Keep all files together. No server or package installation is required.
+Keep the project files together and open index.html in a modern browser. No framework or package installation is required. If the browser disables the Web Crypto API for local files, serve this folder from localhost or HTTPS.
+
+Create an account from the registration link, then log in. Registration requires a full name, a valid email address, and a password of at least eight characters. The password is hashed in the browser with PBKDF2 and a random per-account salt; plaintext passwords are not stored. The active login is held in sessionStorage, so it remains active on refresh in the same tab and ends when that tab's session ends. The demo has no password reset feature.
+
+The Savings Goals dashboard supports creating, editing, contributing to, and deleting goals. Goal records are saved in local storage under the signed-in account's email, so accounts in the same browser have separate goal lists.
+
+This is an educational frontend-only demo, not secure authentication. Browser storage and client-side password hashing cannot protect accounts against someone with access to the browser or its data. A production system requires a secure backend, server-side password verification, and appropriate security controls. Transaction, budget, and savings-goal data remains unencrypted in browser local storage; use a trusted device and export transaction records regularly. File storage can vary by browser and file location. Clearing browser data, moving the folder or switching profiles can make records unavailable. CSV files exclude budgets and savings goals. There is no cloud sync or CSV import.
 
 Try demo creates temporary sample entries for the selected month. Exit demo returns to your own records. Monthly savings equal income minus expenses for that month. Search and type filters affect the transaction list and CSV export only.
-
-This single-user app stores unencrypted data in browser local storage. Use one tab and a trusted device. File storage can vary by browser and file location. Clearing browser data, moving the folder or switching profiles can make records unavailable. Export each month's transactions regularly. CSV files exclude budgets. There is no cloud sync or CSV import.
 
 Optional browser test from the project directory
 
