@@ -564,6 +564,70 @@ textarea{width:100%;resize:vertical}
   outline:3px solid #5045dc55;
   outline-offset:2px;
 }
+.notification-count{
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  min-width:20px;
+  height:20px;
+  margin-left:5px;
+  padding:0 6px;
+  border-radius:999px;
+  background:#bf3550;
+  color:#fff;
+  font-size:11px;
+  font-weight:700;
+  vertical-align:middle;
+}
+.budget-alert-list{margin-top:12px}
+.budget-alert-item{margin:7px 0;padding:9px 11px;border-radius:10px;background:#fff1e2;color:#8f5200;font-size:13px;font-weight:600}
+.budget-alert-item.severity-reminder{background:#eef4ff;color:#3f5b98}
+.budget-alert-item.severity-warning{background:#fff1e2;color:#8f5200}
+.budget-alert-item.severity-critical,.budget-alert-item.severity-exceeded{background:#fde9ed;color:#a52c46}
+.notifications-dashboard{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.notifications-heading,.notification-list-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}
+.notifications-heading h1,.notification-list-heading h2{margin:0}
+.notification-panel{margin-bottom:18px;padding:21px}
+.notification-panel h2{margin-bottom:14px}
+.notification-check{display:flex;align-items:center;gap:9px;margin:9px 0;color:#44506b;font-weight:500}
+.notification-check input,.notification-severities input{width:auto;margin:0}
+.notification-thresholds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.notification-thresholds label,.notification-panel form>label{color:#66718a;font-size:13px;font-weight:600}
+.notification-thresholds input,.notification-panel form>label input,.notification-panel form>label select{width:100%;margin-top:5px}
+.notification-hint{grid-column:1/-1;margin:0;color:#66718a;font-size:12px}
+.notification-severities{display:flex;flex-wrap:wrap;gap:7px 18px;margin:14px 0;padding:12px 14px;border:1px solid #e7eaf0;border-radius:11px}
+.notification-severities legend{padding:0 5px;color:#66718a;font-size:13px;font-weight:600}
+.notification-severities label{display:flex;align-items:center;gap:7px;margin:3px 0;font-weight:400}
+.notification-severities label span{font-size:13px}
+.notification-panel .form-message{color:#a52c46}
+.category-budget-list{margin:14px 0 0;padding:0;list-style:none}
+.category-budget-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #eef0f6}
+.category-budget-list li strong{font-size:14px}
+.category-budget-list li span{margin-left:auto;color:#66718a}
+.category-budget-list li button{padding:6px 9px;color:#a52c46}
+.category-budget-list .empty{display:block;padding:12px 0}
+.notification-list-heading{margin-top:22px}
+.notification-list-heading label{display:flex;align-items:center;gap:8px;margin:0;color:#66718a;font-size:13px}
+.notification-list-heading select{width:auto}
+.notification-list{display:grid;gap:12px}
+.notification-card{padding:17px 19px;border:1px solid #e7eaf0;border-radius:14px;background:#fff}
+.notification-card.is-unread{border-left:4px solid #5749db;background:#fcfbff}
+.notification-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.notification-card h3{margin:0;font-size:17px}
+.notification-card>p{margin:9px 0;color:#44506b}
+.notification-card time{color:#66718a;font-size:12px}
+.notification-severity{flex:none;padding:4px 8px;border-radius:999px;background:#eef4ff;color:#3f5b98;font-size:11px;font-weight:700;text-transform:capitalize}
+.notification-severity.severity-warning{background:#fff1e2;color:#8f5200}
+.notification-severity.severity-critical,.notification-severity.severity-exceeded{background:#fde9ed;color:#a52c46}
+.notification-actions{display:flex;align-items:center;gap:8px;margin-top:12px}
+.notification-actions button{padding:7px 10px}
+.notification-read-label{color:#66718a;font-size:12px}
+.notification-empty{padding:28px 15px;border:1px dashed #cfd4e1;border-radius:14px;background:#fff;color:#66718a;text-align:center}
+.notification-feedback{margin:0 0 15px;color:#a52c46}
+.notifications-dashboard button:focus-visible,.notifications-dashboard input:focus-visible,.notifications-dashboard select:focus-visible{
+  outline:3px solid #5045dc55;
+  outline-offset:2px;
+}
 @media(max-width:520px){
   .auth-card{padding:27px 22px;border-radius:20px}
   .auth-brand{margin-bottom:28px}
@@ -596,4 +660,9 @@ textarea{width:100%;resize:vertical}
   .recurring-upcoming li span{text-align:left}
   .recurring-filters,.recurring-list{grid-template-columns:1fr}
   .recurring-card{padding:18px}
+  .notifications-heading,.notification-list-heading{align-items:flex-start;flex-direction:column}
+  .notification-panel{padding:16px}
+  .notification-thresholds{grid-template-columns:1fr}
+  .notification-severities{align-items:flex-start;flex-direction:column}
+  .notification-card{padding:15px}
 }
