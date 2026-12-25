@@ -4,12 +4,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Personal Finance and Expense Tracking System</title>
+<title>Personal Finance Tracker</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<main id="auth-view" class="auth-view">
+<section class="auth-card" aria-label="Personal Finance Tracker account access">
+<a class="auth-brand" href="#login"><i>₹</i> Personal Finance Tracker</a>
+<div id="login-panel">
+<h1 id="auth-title">Welcome Back</h1>
+<p class="auth-intro">Sign in to continue to your finances.</p>
+<form id="login-form" novalidate>
+<label for="login-email">Email</label>
+<input id="login-email" type="email" autocomplete="email" required>
+<label for="login-password">Password</label>
+<div class="password-field">
+<input id="login-password" type="password" autocomplete="current-password" required>
+<button type="button" class="password-toggle" data-password-target="login-password" aria-label="Show password" aria-pressed="false">Show</button>
+</div>
+<div class="auth-options"><a href="#forgot" id="forgot-password">Forgot Password?</a></div>
+<p class="form-message" id="login-message" role="alert" aria-live="polite"></p>
+<button class="primary auth-submit" type="submit">Login</button>
+</form>
+<p class="auth-switch">New here? <a href="#register">Create an account</a></p>
+</div>
+<div id="register-panel" hidden>
+<h1 id="register-title">Create your account</h1>
+<p class="auth-intro">Start building a clearer picture of your finances.</p>
+<form id="register-form" novalidate>
+<label for="register-name">Full Name</label>
+<input id="register-name" type="text" autocomplete="name" required maxlength="100">
+<label for="register-email">Email</label>
+<input id="register-email" type="email" autocomplete="email" required>
+<label for="register-password">Password</label>
+<div class="password-field">
+<input id="register-password" type="password" autocomplete="new-password" required minlength="8">
+<button type="button" class="password-toggle" data-password-target="register-password" aria-label="Show password" aria-pressed="false">Show</button>
+</div>
+<label for="register-confirm">Confirm Password</label>
+<div class="password-field">
+<input id="register-confirm" type="password" autocomplete="new-password" required minlength="8">
+<button type="button" class="password-toggle" data-password-target="register-confirm" aria-label="Show password" aria-pressed="false">Show</button>
+</div>
+<p class="form-message" id="register-message" role="alert" aria-live="polite"></p>
+<button class="primary auth-submit" type="submit">Register</button>
+</form>
+<p class="auth-switch">Already registered? <a href="#login">Login</a></p>
+</div>
+<p class="auth-footnote">Demo accounts are stored in this browser only. This is not secure authentication.</p>
+</section>
+</main>
+<div id="app-shell" hidden>
 <header>
-<strong><i>₹</i> Personal Finance</strong>
+<strong><i>₹</i> Personal Finance Tracker</strong>
+<div class="account-tools"><span id="user-name" aria-live="polite"></span><button id="logout" type="button">Logout</button></div>
 <button id="demo">Try demo</button>
 </header>
 
@@ -41,6 +89,7 @@
 <footer>Personal Finance and Expense Tracking System · Saved in this browser</footer>
 </main>
 </div>
+</div>
 
 <dialog id="editor"><form id="entry">
 <nav><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">×</button></nav>
@@ -56,6 +105,31 @@
 <nav><h2>Monthly budget</h2><button type="button" onclick="this.closest('dialog').close()">×</button></nav>
 <label>Spending limit in ₹ (0 clears it)<input id="cap" required type="number" min="0" max="999999999" step=".01"></label>
 <button class="primary">Save budget</button></form></dialog>
+
+<dialog id="goal-editor" aria-labelledby="goal-form-heading"><form id="goal-form" novalidate>
+<nav><h2 id="goal-form-heading">Create savings goal</h2><button type="button" data-close-dialog="goal-editor" aria-label="Close">×</button></nav>
+<label for="goal-name">Goal name</label>
+<input id="goal-name" type="text" required maxlength="80" autocomplete="off">
+<label for="goal-target">Target amount (₹)</label>
+<input id="goal-target" type="number" required min=".01" max="999999999" step=".01">
+<label id="goal-saved-label" for="goal-saved">Initial saved amount (₹)</label>
+<input id="goal-saved" type="number" required min="0" max="999999999" step=".01" value="0">
+<label for="goal-date">Target completion date</label>
+<input id="goal-date" type="date" required>
+<label for="goal-description">Description (optional)</label>
+<textarea id="goal-description" maxlength="500" rows="3"></textarea>
+<p id="goal-form-message" class="form-message" role="alert" aria-live="polite"></p>
+<nav><button type="button" data-close-dialog="goal-editor">Cancel</button><button class="primary" type="submit">Save goal</button></nav>
+</form></dialog>
+
+<dialog id="contribution-dialog" aria-labelledby="contribution-heading"><form id="contribution-form" novalidate>
+<nav><h2 id="contribution-heading">Add money</h2><button type="button" data-close-dialog="contribution-dialog" aria-label="Close">×</button></nav>
+<p id="contribution-goal-name"></p>
+<label for="contribution-amount">Contribution amount (₹)</label>
+<input id="contribution-amount" type="number" required min=".01" max="999999999" step=".01">
+<p id="contribution-message" class="form-message" role="alert" aria-live="polite"></p>
+<nav><button type="button" data-close-dialog="contribution-dialog">Cancel</button><button class="primary" type="submit">Add money</button></nav>
+</form></dialog>
 <script src="app.js"></script>
 </body>
 </html>
