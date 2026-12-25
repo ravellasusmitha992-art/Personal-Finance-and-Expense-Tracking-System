@@ -1,5 +1,7 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
+from calendar import monthrange
+from datetime import date, timedelta
 with sync_playwright() as p:
  b=p.chromium.launch(args=['--no-sandbox'])
  t=b.new_page()
@@ -138,6 +140,117 @@ with sync_playwright() as p:
  t.fill('#login-password','finance123')
  t.click('#login-form [type="submit"]')
  t.wait_for_selector('#app-shell:not([hidden])')
+ t.click('a[href="#bills"]')
+ t.wait_for_selector('#bill-list .bill-empty')
+ assert 'No bills or subscriptions yet' in t.inner_text('#bill-list')
+ t.click('#add-bill')
+ overdue_date=(date.today()-timedelta(days=1))
+ t.fill('#bill-name','Power bill')
+ t.select_option('#bill-category','Electricity')
+ t.fill('#bill-amount','80')
+ t.fill('#bill-due-date',overdue_date.isoformat())
+ t.select_option('#bill-frequency','Monthly')
+ t.click('#bill-form button.primary')
+ assert 'Overdue' in t.locator('.bill-card').inner_text()
+ assert '1' in t.locator('.bill-summary-card').filter(has_text='Overdue bills').inner_text()
+ t.select_option('#bill-status-filter','Overdue')
+ assert t.locator('#bill-list .bill-card').count() == 1
+ t.select_option('#bill-category-filter','Internet')
+ assert 'No bills match' in t.inner_text('#bill-list')
+ t.select_option('#bill-category-filter','All')
+ t.select_option('#bill-status-filter','All')
+ t.fill('#bill-search','power')
+ assert t.locator('#bill-list .bill-card').count() == 1
+ t.fill('#bill-search','')
+ t.click('#bill-list button[data-action="pay"]')
+ t.click('#bill-payment-form button.primary')
+ assert 'Pending' in t.locator('.bill-card').inner_text()
+ next_month=overdue_date.month+1
+ next_year=overdue_date.year+(1 if next_month>12 else 0)
+ if next_month>12: next_month=1
+ next_day=min(overdue_date.day,monthrange(next_year,next_month)[1])
+ monthly_next_due=date(next_year,next_month,next_day).isoformat()
+ bill_storage_key='personal-finance-bills-v1:ada%40example.com'
+ saved_bills=t.evaluate(f"JSON.parse(localStorage.getItem('{bill_storage_key}'))")
+ assert saved_bills[0]['dueDate'] == monthly_next_due
+ assert len(saved_bills[0]['payments']) == 1
+ assert saved_bills[0]['payments'][0]['dueDate'] == overdue_date.isoformat()
+ assert saved_bills[0]['payments'][0]['paidDate'] == date.today().isoformat()
+ t.click('#bill-list button[data-action="history"]')
+ assert t.locator('#bill-history-list li').count() == 1
+ assert 'Bill occurrence due' in t.inner_text('#bill-history-list')
+ t.click('[data-close-dialog="bill-history-dialog"]')
+ assert '₹80' in t.locator('.bill-summary-card').filter(has_text='Paid this month').inner_text()
+ yearly_date=(date.today()+timedelta(days=3)).isoformat()
+ t.click('#add-bill')
+ t.fill('#bill-name','Annual cover')
+ t.select_option('#bill-category','Insurance')
+ t.fill('#bill-amount','50')
+ t.fill('#bill-due-date',yearly_date)
+ t.select_option('#bill-frequency','Yearly')
+ t.click('#bill-form button.primary')
+ assert '1' in t.locator('.bill-summary-card').filter(has_text='Upcoming (7 days)').inner_text()
+ t.locator('.bill-card').filter(has_text='Annual cover').get_by_role('button',name='Edit Annual cover').click()
+ t.fill('#bill-name','Annual cover revised')
+ t.fill('#bill-amount','55')
+ t.click('#bill-form button.primary')
+ t.locator('.bill-card').filter(has_text='Annual cover revised').get_by_role('button',name='Mark Annual cover revised as paid').click()
+ t.click('#bill-payment-form button.primary')
+ assert 'Pending' in t.locator('.bill-card').filter(has_text='Annual cover revised').inner_text()
+ annual_due_next=date.fromisoformat(yearly_date)
+ try:
+  annual_due_next=annual_due_next.replace(year=annual_due_next.year+1)
+ except ValueError:
+  annual_due_next=annual_due_next.replace(year=annual_due_next.year+1,day=28)
+ saved_bills=t.evaluate(f"JSON.parse(localStorage.getItem('{bill_storage_key}'))")
+ annual_bill=next(bill for bill in saved_bills if bill['name']=='Annual cover revised')
+ assert annual_bill['dueDate'] == annual_due_next.isoformat()
+ assert len(annual_bill['payments']) == 1
+ t.click('#add-bill')
+ t.fill('#bill-name','Gym membership')
+ t.select_option('#bill-category','Other')
+ t.fill('#bill-amount','30')
+ t.fill('#bill-due-date',(date.today()+timedelta(days=5)).isoformat())
+ t.select_option('#bill-frequency','One-time')
+ t.click('#bill-form button.primary')
+ t.locator('.bill-card').filter(has_text='Gym membership').get_by_role('button',name='Mark Gym membership as paid').click()
+ t.click('#bill-payment-form button.primary')
+ gym_card=t.locator('.bill-card').filter(has_text='Gym membership')
+ assert 'Paid' in gym_card.inner_text()
+ assert gym_card.locator('button[data-action="pay"]').count() == 0
+ t.select_option('#bill-status-filter','Paid')
+ assert t.locator('#bill-list .bill-card').count() == 1
+ t.select_option('#bill-status-filter','Pending')
+ assert t.locator('#bill-list .bill-card').count() == 2
+ t.select_option('#bill-status-filter','All')
+ t.select_option('#bill-category-filter','Insurance')
+ assert t.locator('#bill-list .bill-card').count() == 1
+ t.select_option('#bill-category-filter','All')
+ t.select_option('#bill-sort','descending')
+ assert t.locator('#bill-list .bill-card').count() == 3
+ t.locator('.bill-card').filter(has_text='Annual cover revised').get_by_role('button',name='Delete Annual cover revised').click()
+ assert 'Annual cover revised' not in t.inner_text('#bill-list')
+ t.reload()
+ assert 'Power bill' in t.inner_text('#bill-list')
+ assert 'Gym membership' in t.inner_text('#bill-list')
+ saved_bills=t.evaluate(f"JSON.parse(localStorage.getItem('{bill_storage_key}'))")
+ assert len(saved_bills) == 2
+ t.click('#logout')
+ t.fill('#login-email','grace@example.com')
+ t.fill('#login-password','program987')
+ t.click('#login-form [type="submit"]')
+ t.wait_for_selector('#app-shell:not([hidden])')
+ t.click('a[href="#bills"]')
+ t.wait_for_selector('#bill-list .bill-empty')
+ assert 'No bills or subscriptions yet' in t.inner_text('#bill-list')
+ t.click('#logout')
+ t.fill('#login-email','ada@example.com')
+ t.fill('#login-password','finance123')
+ t.click('#login-form [type="submit"]')
+ t.wait_for_selector('#app-shell:not([hidden])')
+ t.click('a[href="#bills"]')
+ assert 'Power bill' in t.inner_text('#bill-list')
+ t.click('a[href="#overview"]')
  t.click('#demo')
  assert t.inner_text('#net')== '₹35,800'
  t.click('#demo')

@@ -440,6 +440,376 @@ function openContributionDialog(goal) {
   $('contribution-amount').focus();
 }
 
+const billsStoragePrefix = 'personal-finance-bills-v1:';
+const billCategories = ['Rent', 'Electricity', 'Internet', 'Water', 'EMI', 'Insurance', 'Other'];
+const billFrequencies = ['Monthly', 'Yearly', 'One-time'];
+const upcomingDays = 7;
+let editingBillId = null;
+let paymentBillId = null;
+
+function billsStorageKey(user) {
+  return billsStoragePrefix + encodeURIComponent(user.email);
+}
+
+function validBillDate(value) {
+  return typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(Date.parse(value + 'T00:00:00'));
+}
+
+function readBills(user) {
+  const saved = localStorage.getItem(billsStorageKey(user));
+  if (!saved) return [];
+  const bills = JSON.parse(saved);
+  const valid = Array.isArray(bills) && bills.every(bill =>
+    bill &&
+    typeof bill.id === 'string' &&
+    typeof bill.name === 'string' &&
+    bill.name.trim() &&
+    billCategories.includes(bill.category) &&
+    Number.isSafeInteger(bill.amountPaise) &&
+    bill.amountPaise > 0 &&
+    validBillDate(bill.dueDate) &&
+    billFrequencies.includes(bill.frequency) &&
+    Number.isInteger(bill.anchorMonth) &&
+    bill.anchorMonth >= 1 && bill.anchorMonth <= 12 &&
+    Number.isInteger(bill.anchorDay) &&
+    bill.anchorDay >= 1 && bill.anchorDay <= 31 &&
+    Array.isArray(bill.payments) &&
+    bill.payments.every(payment =>
+      payment &&
+      validBillDate(payment.dueDate) &&
+      validBillDate(payment.paidDate) &&
+      Number.isSafeInteger(payment.amountPaise) &&
+      payment.amountPaise > 0
+    ) &&
+    new Set(bill.payments.map(payment => payment.dueDate)).size === bill.payments.length
+  );
+  if (!valid) throw new Error('Saved bill data is invalid.');
+  return bills;
+}
+
+function saveBills(user, bills) {
+  try {
+    localStorage.setItem(billsStorageKey(user), JSON.stringify(bills));
+    return true;
+  } catch {
+    const feedback = $('bills-feedback');
+    if (feedback) {
+      feedback.textContent = 'Unable to save bills. Check browser storage settings and available space.';
+      feedback.classList.remove('success');
+    }
+    return false;
+  }
+}
+
+function billDateParts(value) {
+  return value.split('-').map(Number);
+}
+
+function asIsoDate(year, month, day) {
+  return [String(year).padStart(4, '0'), String(month).padStart(2, '0'),
+    String(day).padStart(2, '0')].join('-');
+}
+
+function addDaysToIsoDate(value, days) {
+  const [year, month, day] = billDateParts(value);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + days);
+  return asIsoDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+function nextBillDueDate(bill) {
+  const [year, month] = billDateParts(bill.dueDate);
+  let nextYear = year;
+  let nextMonth = month;
+  if (bill.frequency === 'Monthly') {
+    nextMonth += 1;
+    if (nextMonth > 12) {
+      nextMonth = 1;
+      nextYear += 1;
+    }
+  } else if (bill.frequency === 'Yearly') {
+    nextYear += 1;
+    nextMonth = bill.anchorMonth;
+  } else {
+    return bill.dueDate;
+  }
+  if (nextYear > 9999) return null;
+  const day = Math.min(bill.anchorDay, new Date(nextYear, nextMonth, 0).getDate());
+  return asIsoDate(nextYear, nextMonth, day);
+}
+
+function billPaymentForCurrentDate(bill) {
+  return bill.payments.find(payment => payment.dueDate === bill.dueDate) || null;
+}
+
+function billStatus(bill) {
+  if (bill.frequency === 'One-time' && bill.payments.length) return 'Paid';
+  if (billPaymentForCurrentDate(bill)) return 'Paid';
+  return bill.dueDate < today ? 'Overdue' : 'Pending';
+}
+
+function formatBillDate(value) {
+  return new Date(value + 'T00:00:00').toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
+function setBillsFeedback(message, success = false) {
+  const feedback = $('bills-feedback');
+  if (!feedback) return;
+  feedback.textContent = message;
+  feedback.classList.toggle('success', success);
+  feedback.hidden = !message;
+}
+
+function appendBillSummary(container, label, value) {
+  const card = node('div', '', 'bill-summary-card');
+  card.append(node('span', label), node('strong', value));
+  container.append(card);
+}
+
+function renderBillCard(bill) {
+  const status = billStatus(bill);
+  const card = node('article', '', 'bill-card');
+  const heading = node('div', '', 'bill-card-heading');
+  const title = node('h2', bill.name);
+  title.id = 'bill-title-' + bill.id;
+  heading.append(title, node('span', status, 'bill-status ' + status.toLowerCase()));
+  card.setAttribute('aria-labelledby', title.id);
+  const info = node('div', '', 'bill-info');
+  info.append(
+    node('span', bill.category, 'bill-category'),
+    node('span', bill.frequency),
+    node('span', 'Due ' + formatBillDate(bill.dueDate))
+  );
+  card.append(heading, info, node('p', money(bill.amountPaise), 'bill-amount'));
+
+  const currentPayment = bill.frequency === 'One-time' && bill.payments.length
+    ? bill.payments[0]
+    : billPaymentForCurrentDate(bill);
+  if (currentPayment) {
+    card.append(node('p', 'Paid on ' + formatBillDate(currentPayment.paidDate), 'bill-last-paid'));
+  } else if (bill.payments.length) {
+    const latestPayment = bill.payments.slice().sort((a, b) => b.paidDate.localeCompare(a.paidDate))[0];
+    card.append(node('p', 'Last paid ' + formatBillDate(latestPayment.paidDate), 'bill-last-paid'));
+  }
+
+  const actions = node('div', '', 'bill-actions');
+  if (status !== 'Paid') {
+    const pay = node('button', 'Mark as paid', 'primary');
+    pay.type = 'button';
+    pay.dataset.action = 'pay';
+    pay.dataset.billId = bill.id;
+    pay.setAttribute('aria-label', 'Mark ' + bill.name + ' as paid');
+    actions.append(pay);
+  }
+  const edit = node('button', 'Edit');
+  edit.type = 'button';
+  edit.dataset.action = 'edit';
+  edit.dataset.billId = bill.id;
+  edit.setAttribute('aria-label', 'Edit ' + bill.name);
+  const history = node('button', 'Payment history');
+  history.type = 'button';
+  history.dataset.action = 'history';
+  history.dataset.billId = bill.id;
+  history.setAttribute('aria-label', 'View payment history for ' + bill.name);
+  const remove = node('button', 'Delete', 'delete-bill');
+  remove.type = 'button';
+  remove.dataset.action = 'delete';
+  remove.dataset.billId = bill.id;
+  remove.setAttribute('aria-label', 'Delete ' + bill.name);
+  actions.append(edit, history, remove);
+  card.append(actions);
+  return card;
+}
+
+function renderBillsDashboard(user) {
+  const section = node('section', '', 'bills-dashboard');
+  section.id = 'dashboard-placeholder';
+  const heading = node('div', '', 'bills-heading');
+  const title = node('h1', 'Bills & Subscriptions');
+  title.tabIndex = -1;
+  const addButton = node('button', '+ Add bill', 'primary');
+  addButton.type = 'button';
+  addButton.id = 'add-bill';
+  heading.append(title, addButton);
+
+  let bills = [];
+  let loadError = '';
+  try {
+    bills = readBills(user);
+  } catch {
+    loadError = 'Unable to read saved bills. The stored bill data may be unavailable or invalid.';
+  }
+  const pending = bills.filter(bill => billStatus(bill) !== 'Paid');
+  const totalPending = pending.reduce((sum, bill) => sum + bill.amountPaise, 0);
+  const currentMonth = today.slice(0, 7);
+  const totalPaidThisMonth = bills.reduce((sum, bill) =>
+    sum + bill.payments.reduce((paid, payment) =>
+      paid + (payment.paidDate.startsWith(currentMonth) ? payment.amountPaise : 0), 0), 0);
+  const upcomingLimit = addDaysToIsoDate(today, upcomingDays);
+  const upcoming = pending.filter(bill => billStatus(bill) === 'Pending' &&
+    bill.dueDate >= today && bill.dueDate <= upcomingLimit).length;
+  const overdue = pending.filter(bill => billStatus(bill) === 'Overdue').length;
+  const summary = node('div', '', 'bill-summary');
+  appendBillSummary(summary, 'Total bills', String(bills.length));
+  appendBillSummary(summary, 'Total pending amount', money(totalPending));
+  appendBillSummary(summary, 'Paid this month', money(totalPaidThisMonth));
+  appendBillSummary(summary, 'Upcoming (7 days)', String(upcoming));
+  appendBillSummary(summary, 'Overdue bills', String(overdue));
+
+  const filters = node('div', '', 'bill-filters');
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.id = 'bill-search';
+  search.placeholder = 'Search bills by name';
+  search.setAttribute('aria-label', 'Search bills by name');
+  const statusFilter = document.createElement('select');
+  statusFilter.id = 'bill-status-filter';
+  statusFilter.setAttribute('aria-label', 'Filter bills by status');
+  [['All statuses', 'All'], ['Paid', 'Paid'], ['Pending', 'Pending'], ['Overdue', 'Overdue']]
+    .forEach(([label, value]) => statusFilter.add(new Option(label, value)));
+  const categoryFilter = document.createElement('select');
+  categoryFilter.id = 'bill-category-filter';
+  categoryFilter.setAttribute('aria-label', 'Filter bills by category');
+  categoryFilter.add(new Option('All categories', 'All'));
+  billCategories.forEach(category => categoryFilter.add(new Option(category, category)));
+  const sort = document.createElement('select');
+  sort.id = 'bill-sort';
+  sort.setAttribute('aria-label', 'Sort bills by due date');
+  sort.add(new Option('Earliest due date', 'ascending'));
+  sort.add(new Option('Latest due date', 'descending'));
+  filters.append(search, statusFilter, categoryFilter, sort);
+
+  const feedback = node('p', loadError, 'bill-feedback');
+  feedback.id = 'bills-feedback';
+  feedback.setAttribute('role', 'status');
+  feedback.setAttribute('aria-live', 'polite');
+  feedback.hidden = !loadError;
+  const list = node('div', '', 'bill-list');
+  list.id = 'bill-list';
+
+  function renderList() {
+    const query = search.value.trim().toLowerCase();
+    const selectedStatus = statusFilter.value;
+    const selectedCategory = categoryFilter.value;
+    const direction = sort.value === 'descending' ? -1 : 1;
+    const filtered = bills
+      .filter(bill => bill.name.toLowerCase().includes(query))
+      .filter(bill => selectedStatus === 'All' || billStatus(bill) === selectedStatus)
+      .filter(bill => selectedCategory === 'All' || bill.category === selectedCategory)
+      .sort((a, b) => direction * a.dueDate.localeCompare(b.dueDate) ||
+        a.name.localeCompare(b.name));
+    list.replaceChildren();
+    if (!bills.length && !loadError) {
+      const empty = node('div', '', 'bill-empty');
+      empty.append(node('h2', 'No bills or subscriptions yet'),
+        node('p', 'Add a bill to track upcoming payments and payment history.'));
+      list.append(empty);
+    } else if (!filtered.length && !loadError) {
+      list.append(node('p', 'No bills match your search or filters.', 'empty'));
+    } else {
+      filtered.forEach(bill => list.append(renderBillCard(bill)));
+    }
+  }
+
+  section.append(heading, summary, filters, feedback, list);
+  addButton.addEventListener('click', () => openBillEditor());
+  [search, statusFilter, categoryFilter, sort].forEach(control => {
+    control.addEventListener(control === search ? 'input' : 'change', renderList);
+  });
+  list.addEventListener('click', event => {
+    const button = event.target.closest('button[data-action]');
+    if (!button) return;
+    const activeUser = checkSession();
+    if (!activeUser) {
+      routeApplication();
+      return;
+    }
+    let activeBills;
+    try {
+      activeBills = readBills(activeUser);
+    } catch {
+      setBillsFeedback('Unable to read saved bills. The stored bill data may be unavailable or invalid.');
+      return;
+    }
+    const bill = activeBills.find(item => item.id === button.dataset.billId);
+    if (!bill) return;
+    if (button.dataset.action === 'pay') {
+      openBillPayment(bill);
+    } else if (button.dataset.action === 'edit') {
+      openBillEditor(bill);
+    } else if (button.dataset.action === 'history') {
+      openBillHistory(bill);
+    } else if (button.dataset.action === 'delete' &&
+      confirm('Delete the bill "' + bill.name + '" and its payment history?')) {
+      if (saveBills(activeUser, activeBills.filter(item => item.id !== bill.id))) {
+        showDashboard('#bills');
+      }
+    }
+  });
+
+  renderList();
+  return section;
+}
+
+function openBillEditor(bill = null) {
+  const form = $('bill-form');
+  form.reset();
+  editingBillId = bill ? bill.id : null;
+  $('bill-form-heading').textContent = bill ? 'Edit bill' : 'Add bill';
+  $('bill-name').value = bill ? bill.name : '';
+  $('bill-category').value = bill ? bill.category : '';
+  $('bill-amount').value = bill ? (bill.amountPaise / 100).toFixed(2) : '';
+  $('bill-due-date').value = bill ? bill.dueDate : today;
+  $('bill-frequency').value = bill ? bill.frequency : 'Monthly';
+  $('bill-form-message').textContent = '';
+  $('bill-form').querySelectorAll('[aria-invalid="true"]').forEach(input => {
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+  });
+  $('bill-editor').showModal();
+  $('bill-name').focus();
+}
+
+function openBillPayment(bill) {
+  paymentBillId = bill.id;
+  $('bill-payment-form').reset();
+  $('bill-payment-date').max = today;
+  $('bill-payment-date').value = today;
+  $('bill-payment-context').textContent =
+    bill.name + ' · ' + money(bill.amountPaise) + ' · due ' + formatBillDate(bill.dueDate);
+  $('bill-payment-message').textContent = '';
+  $('bill-payment-form').querySelectorAll('[aria-invalid="true"]').forEach(input => {
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+  });
+  $('bill-payment-dialog').showModal();
+  $('bill-payment-date').focus();
+}
+
+function openBillHistory(bill) {
+  $('bill-history-heading').textContent = 'Payment history · ' + bill.name;
+  const list = $('bill-history-list');
+  list.replaceChildren();
+  const payments = bill.payments.slice().sort((a, b) =>
+    b.paidDate.localeCompare(a.paidDate) || b.dueDate.localeCompare(a.dueDate));
+  $('bill-history-empty').hidden = payments.length > 0;
+  payments.forEach(payment => {
+    const item = node('li');
+    item.append(
+      node('strong', money(payment.amountPaise) + ' paid on ' + formatBillDate(payment.paidDate)),
+      node('span', ' · Bill occurrence due ' + formatBillDate(payment.dueDate))
+    );
+    list.append(item);
+  });
+  $('bill-history-dialog').showModal();
+}
+
 function showDashboard(target) {
   const user = checkSession();
   if (!user) {
@@ -450,6 +820,8 @@ function showDashboard(target) {
   const page = dashboardPages[target];
   if (target === '#overview') {
     document.title = 'Personal Finance Tracker';
+  } else if (page) {
+    document.title = `${page.title} | Personal Finance Tracker`;
   }
 
   dashboardLinks.forEach(link => {
@@ -470,6 +842,8 @@ function showDashboard(target) {
 
   if (target === '#savings') {
     dashboardMain.append(renderSavingsDashboard(user));
+  } else if (target === '#bills') {
+    dashboardMain.append(renderBillsDashboard(user));
   } else if (page) {
     const section = document.createElement('section');
     section.id = 'dashboard-placeholder';
@@ -482,7 +856,6 @@ function showDashboard(target) {
       'empty'
     );
 
-    document.title = `${page.title} | Personal Finance Tracker`;
     section.append(pageHeading, message, status);
     dashboardMain.append(section);
   }
@@ -900,6 +1273,176 @@ $('contribution-form').addEventListener('submit', event => {
   }
   $('contribution-dialog').close();
   showDashboard('#savings');
+});
+
+function clearBillFormError(form) {
+  const message = form.querySelector('.form-message');
+  message.textContent = '';
+  form.querySelectorAll('[aria-invalid="true"]').forEach(input => {
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+  });
+}
+
+function showBillFormError(form, input, message) {
+  const messageElement = form.querySelector('.form-message');
+  messageElement.textContent = message;
+  if (input) {
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', messageElement.id);
+    input.focus();
+  }
+}
+
+function newBillId(bills) {
+  let id;
+  do {
+    id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  } while (bills.some(bill => bill.id === id));
+  return id;
+}
+
+$('bill-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  clearBillFormError(form);
+  const nameInput = $('bill-name');
+  const categoryInput = $('bill-category');
+  const amountInput = $('bill-amount');
+  const dueDateInput = $('bill-due-date');
+  const frequencyInput = $('bill-frequency');
+  const name = nameInput.value.trim();
+  const amount = amountInput.valueAsNumber;
+  const dueDate = dueDateInput.value;
+  const frequency = frequencyInput.value;
+
+  if (!name) {
+    showBillFormError(form, nameInput, 'Bill name is required.');
+    return;
+  }
+  if (!billCategories.includes(categoryInput.value)) {
+    showBillFormError(form, categoryInput, 'Choose a bill category.');
+    return;
+  }
+  if (!Number.isFinite(amount) || amount < 0.01 ||
+      amountInput.validity.stepMismatch || amount > maxGoalAmountRupees) {
+    showBillFormError(form, amountInput, 'Enter a positive bill amount.');
+    return;
+  }
+  if (!validBillDate(dueDate) || dueDate < '1900-01-01' || dueDate > '9999-12-31') {
+    showBillFormError(form, dueDateInput, 'Choose a valid due date.');
+    return;
+  }
+  if (!billFrequencies.includes(frequency)) {
+    showBillFormError(form, frequencyInput, 'Choose a payment frequency.');
+    return;
+  }
+
+  const user = checkSession();
+  if (!user) {
+    $('bill-editor').close();
+    routeApplication();
+    return;
+  }
+  let bills;
+  try {
+    bills = readBills(user);
+  } catch {
+    showBillFormError(form, null, 'Unable to read saved bills. The stored bill data may be unavailable or invalid.');
+    return;
+  }
+  const existingIndex = bills.findIndex(bill => bill.id === editingBillId);
+  if (editingBillId && existingIndex === -1) {
+    showBillFormError(form, null, 'This bill no longer exists. Close the form and try again.');
+    return;
+  }
+  const existing = editingBillId ? bills[existingIndex] : null;
+  const payments = existing ? existing.payments : [];
+  if (frequency !== 'One-time' && payments.some(payment => payment.dueDate === dueDate)) {
+    showBillFormError(form, dueDateInput,
+      'This date is already recorded as paid for this bill. Choose an unpaid due date.');
+    return;
+  }
+  const [, anchorMonth, anchorDay] = billDateParts(dueDate);
+  const bill = {
+    id: existing ? existing.id : newBillId(bills),
+    name,
+    category: categoryInput.value,
+    amountPaise: Math.round(amount * 100),
+    dueDate,
+    frequency,
+    anchorMonth,
+    anchorDay,
+    payments
+  };
+  if (existing) bills[existingIndex] = bill;
+  else bills.unshift(bill);
+
+  if (!saveBills(user, bills)) {
+    showBillFormError(form, null, 'Unable to save bills. Check browser storage settings and available space.');
+    return;
+  }
+  $('bill-editor').close();
+  showDashboard('#bills');
+});
+
+$('bill-payment-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  clearBillFormError(form);
+  const paidDateInput = $('bill-payment-date');
+  const paidDate = paidDateInput.value;
+  if (!validBillDate(paidDate) || paidDate > today) {
+    showBillFormError(form, paidDateInput, 'Payment date must be today or earlier.');
+    return;
+  }
+
+  const user = checkSession();
+  if (!user) {
+    $('bill-payment-dialog').close();
+    routeApplication();
+    return;
+  }
+  let bills;
+  try {
+    bills = readBills(user);
+  } catch {
+    showBillFormError(form, null, 'Unable to read saved bills. The stored bill data may be unavailable or invalid.');
+    return;
+  }
+  const bill = bills.find(item => item.id === paymentBillId);
+  if (!bill) {
+    showBillFormError(form, null, 'This bill no longer exists. Close the form and try again.');
+    return;
+  }
+  if (billStatus(bill) === 'Paid' ||
+      bill.payments.some(payment => payment.dueDate === bill.dueDate)) {
+    showBillFormError(form, null, 'This bill occurrence has already been paid.');
+    return;
+  }
+
+  bill.payments.push({
+    dueDate: bill.dueDate,
+    paidDate,
+    amountPaise: bill.amountPaise
+  });
+  if (bill.frequency !== 'One-time') {
+    let nextDate = nextBillDueDate(bill);
+    let skippedPaidOccurrences = 0;
+    while (nextDate && bill.payments.some(payment => payment.dueDate === nextDate) &&
+      skippedPaidOccurrences < bill.payments.length) {
+      bill.dueDate = nextDate;
+      nextDate = nextBillDueDate(bill);
+      skippedPaidOccurrences += 1;
+    }
+    if (nextDate) bill.dueDate = nextDate;
+  }
+  if (!saveBills(user, bills)) {
+    showBillFormError(form, null, 'Unable to save bills. Check browser storage settings and available space.');
+    return;
+  }
+  $('bill-payment-dialog').close();
+  showDashboard('#bills');
 });
 
 document.querySelectorAll('[data-close-dialog]').forEach(button => {
