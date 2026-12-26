@@ -40,12 +40,12 @@
 <input id="register-email" type="email" maxlength="254" spellcheck="false" inputmode="email" enterkeyhint="next" autocomplete="email" required>
 <label for="register-password">Password</label>
 <div class="password-field">
-<input id="register-password" type="password" spellcheck="false" enterkeyhint="next" autocomplete="new-password" required minlength="8">
+<input id="register-password" type="password" maxlength="128" spellcheck="false" enterkeyhint="next" autocomplete="new-password" required minlength="8">
 <button type="button" class="password-toggle" data-password-target="register-password" aria-label="Show password" aria-pressed="false">Show</button>
 </div>
 <label for="register-confirm">Confirm Password</label>
 <div class="password-field">
-<input id="register-confirm" type="password" spellcheck="false" enterkeyhint="done" autocomplete="new-password" required minlength="8">
+<input id="register-confirm" type="password" maxlength="128" spellcheck="false" enterkeyhint="done" autocomplete="new-password" required minlength="8">
 <button type="button" class="password-toggle" data-password-target="register-confirm" aria-label="Show password" aria-pressed="false">Show</button>
 </div>
 <p class="form-message" id="register-message" role="alert" aria-live="polite"></p>
