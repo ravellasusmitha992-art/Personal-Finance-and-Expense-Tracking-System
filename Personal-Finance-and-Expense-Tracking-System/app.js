@@ -3136,11 +3136,13 @@ async function login(event) {
     const account = readAccounts().find(saved => saved.email === email);
     if (!account || !account.salt || !account.passwordHash) {
       setFormMessage('login-message', 'Email or password is incorrect.');
+      markInvalid(passwordInput, 'login-message');
       return;
     }
     const derived = await derivePasswordHash(passwordInput.value, hexToBytes(account.salt));
     if (!hashesMatch(derived.hash, account.passwordHash)) {
       setFormMessage('login-message', 'Email or password is incorrect.');
+      markInvalid(passwordInput, 'login-message');
       return;
     }
     sessionStorage.setItem(activeSessionKey, account.email);
