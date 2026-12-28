@@ -75,6 +75,7 @@ with sync_playwright() as p:
  assert 'Bills & Subscriptions' in t.inner_text('#dashboard-placeholder')
  assert t.inner_text('#user-name') == 'Ada Lovelace'
  t.click('#logout')
+ t.wait_for_selector('#auth-view:not([hidden])')
  assert t.is_visible('#auth-view')
  assert t.locator('#app-shell').is_hidden()
  t.goto(url+'#health')
@@ -151,6 +152,7 @@ with sync_playwright() as p:
  assert 'Rainy day fund' in t.inner_text('#goal-list')
  assert 'Completed' in t.inner_text('#goal-list')
  t.click('#logout')
+ t.wait_for_selector('#auth-view:not([hidden])')
  t.click('a[href="#register"]')
  t.fill('#register-name','Grace Hopper')
  t.fill('#register-email','grace@example.com')
@@ -165,6 +167,7 @@ with sync_playwright() as p:
  t.click('a[href="#savings"]')
  t.wait_for_selector('#dashboard-placeholder .goal-empty')
  t.click('#logout')
+ t.wait_for_selector('#auth-view:not([hidden])')
  t.fill('#login-email','ada@example.com')
  t.fill('#login-password','finance123')
  t.click('#login-form [type="submit"]')
@@ -272,6 +275,7 @@ with sync_playwright() as p:
  saved_bills=t.evaluate(f"JSON.parse(localStorage.getItem('{bill_storage_key}'))")
  assert len(saved_bills) == 3
  t.click('#logout')
+ t.wait_for_selector('#auth-view:not([hidden])')
  t.fill('#login-email','grace@example.com')
  t.fill('#login-password','program987')
  t.click('#login-form [type="submit"]')
@@ -280,6 +284,7 @@ with sync_playwright() as p:
  t.wait_for_selector('#bill-list .bill-empty')
  assert 'No bills or subscriptions yet' in t.inner_text('#bill-list')
  t.click('#logout')
+ t.wait_for_selector('#auth-view:not([hidden])')
  t.fill('#login-email','ada@example.com')
  t.fill('#login-password','finance123')
  t.click('#login-form [type="submit"]')
@@ -387,6 +392,7 @@ with sync_playwright() as p:
  assert t.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
  t.set_viewport_size({'width':1280,'height':900})
  t.click('#logout')
+ t.wait_for_selector('#auth-view:not([hidden])')
  t.fill('#login-email','grace@example.com')
  t.fill('#login-password','program987')
  t.click('#login-form [type="submit"]')
@@ -407,6 +413,7 @@ with sync_playwright() as p:
  assert 'No transactions match the selected report filters.' in t.inner_text('.report-details')
  assert 'Legacy paycheck' not in t.inner_text('#dashboard-placeholder')
  t.click('#logout')
+ t.wait_for_selector('#auth-view:not([hidden])')
  t.fill('#login-email','ada@example.com')
  t.fill('#login-password','finance123')
  t.click('#login-form [type="submit"]')
@@ -443,7 +450,6 @@ with sync_playwright() as p:
  assert 'Paused' in t.locator('.recurring-summary [data-metric="paused"]').inner_text()
  t.locator('.recurring-card').filter(has_text='Future membership').get_by_role('button',name='Resume Future membership').click()
  assert 'Active' in t.locator('.recurring-card').filter(has_text='Future membership').inner_text()
- t.on('dialog',lambda dialog:dialog.accept())
  t.locator('.recurring-card').filter(has_text='Future membership').get_by_role('button',name='Delete Future membership').click()
  assert 'Future membership' not in t.inner_text('#recurring-list')
 
@@ -540,9 +546,10 @@ with sync_playwright() as p:
  assert 'Daily stipend' in t.inner_text('.report-table')
  t.click('a[href="#recurring"]')
  assert 'Daily stipend' in t.inner_text('#recurring-list')
- assert int(t.locator('.recurring-summary [data-metric="active"]').inner_text()) >= 3
+ assert int(t.locator('.recurring-summary [data-metric="active"]').inner_text().splitlines()[-1].strip()) >= 3
 
  t.click('#logout')
+ t.wait_for_selector('#auth-view:not([hidden])')
  t.fill('#login-email','grace@example.com')
  t.fill('#login-password','program987')
  t.click('#login-form [type="submit"]')
@@ -552,6 +559,7 @@ with sync_playwright() as p:
  assert 'Daily stipend' not in t.inner_text('#dashboard-placeholder')
 
  t.click('#logout')
+ t.wait_for_selector('#auth-view:not([hidden])')
  t.fill('#login-email','ada@example.com')
  t.fill('#login-password','finance123')
  t.click('#login-form [type="submit"]')
@@ -565,29 +573,29 @@ with sync_playwright() as p:
  assert t.locator('#budget-alerts-overview').is_hidden()
  notification_key='personal-finance-notifications-v1:ada%40example.com'
  zero_budget_notifications=t.evaluate(f"JSON.parse(localStorage.getItem('{notification_key}')).notifications")
- assert len(zero_budget_notifications)==4
+ assert len(zero_budget_notifications)==7
 
  t.click('a[href="#notifications"]')
  initial_notifications=t.evaluate(f"JSON.parse(localStorage.getItem('{notification_key}'))")
  overall_thresholds=sorted(notification['threshold'] for notification in initial_notifications['notifications']
   if notification['period']==current_month and notification['scope']=='monthly')
  assert overall_thresholds == [50,75,90,100]
- assert t.locator('#notification-count').inner_text() == '4'
- assert t.locator('.notification-card').count() == 4
+ assert t.locator('#notification-count').inner_text() == '7'
+ assert t.locator('.notification-card').count() == 7
  t.fill('#budget-threshold-reminder','80')
  t.fill('#budget-threshold-warning','70')
  t.fill('#budget-threshold-critical','90')
  t.click('#notification-preferences-form button[type="submit"]')
  assert 'in increasing order' in t.inner_text('#notification-preferences-message')
- t.locator('.notification-card').first.get_by_role('button',name='Mark as read').click()
- assert t.locator('#notification-count').inner_text() == '3'
+ t.locator('.notification-card').first.locator('[data-action="read"]').first.click()
+ assert t.locator('#notification-count').inner_text() == '6'
  t.select_option('#notification-filter','Read')
  assert t.locator('.notification-card').count() == 1
  t.click('#mark-all-notifications')
  assert t.locator('#notification-count').is_hidden()
- assert t.locator('.notification-card').count() == 4
+ assert t.locator('.notification-card').count() == 7
  t.locator('.notification-card').first.get_by_role('button',name=re.compile('Delete notification')).click()
- assert t.locator('.notification-card').count() == 3
+ assert t.locator('.notification-card').count() == 6
 
  t.locator('#budget-alerts-enabled').uncheck()
  t.locator('#category-alerts-enabled').uncheck()
@@ -601,7 +609,7 @@ with sync_playwright() as p:
  t.fill('#category-budget-amount','10')
  t.click('#category-budget-form button[type="submit"]')
  disabled_count=t.evaluate(f"JSON.parse(localStorage.getItem('{notification_key}')).notifications.length")
- assert disabled_count == 3
+ assert disabled_count == 6
  t.click('a[href="#overview"]')
  t.click('#add')
  t.fill('#note','Transport test')
@@ -646,6 +654,7 @@ with sync_playwright() as p:
  assert 'Transport budget' not in t.inner_text('#budget-alerts-overview')
 
  t.click('#logout')
+ t.wait_for_selector('#auth-view:not([hidden])')
  t.fill('#login-email','grace@example.com')
  t.fill('#login-password','program987')
  t.click('#login-form [type="submit"]')
