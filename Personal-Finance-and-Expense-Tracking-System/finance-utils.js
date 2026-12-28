@@ -100,7 +100,44 @@ const FinanceUtils = (() => {
     return rows.filter(row=>row.value>=range.min&&row.value<=range.max);
   }
 
+  function parseCsvRows(text,maxRows=5001){
+    if(typeof text!=='string'||text.length>1000000) throw Error('CSV must be smaller than 1 MB.');
+    text=text.replace(/^\ufeff/,'');
+    const rows=[];let row=[],field='',quoted=false,closed=false;
+    function pushField(){row.push(field);field='';closed=false;}
+    function pushRow(){
+      pushField();
+      if(row.some(cell=>cell.trim()!=='')) rows.push(row);
+      if(rows.length>maxRows) throw Error('CSV exceeds the supported row limit.');
+      row=[];
+    }
+    for(let index=0;index<text.length;index++){
+      const character=text[index];
+      if(quoted){
+        if(character==='"'){
+          if(text[index+1]==='"'){field+='"';index++;}
+          else{quoted=false;closed=true;}
+        }else field+=character;
+        continue;
+      }
+      if(character===','){pushField();continue;}
+      if(character==='\r'||character==='\n'){
+        if(character==='\r'&&text[index+1]==='\n') index++;
+        pushRow();continue;
+      }
+      if(closed) throw Error('Unexpected text after a quoted CSV field.');
+      if(character==='"'){
+        if(field!=='') throw Error('Unexpected quote in CSV field.');
+        quoted=true;continue;
+      }
+      field+=character;
+    }
+    if(quoted) throw Error('CSV contains an unclosed quoted field.');
+    if(field||row.length||closed) pushRow();
+    return rows;
+  }
+
   // Public API
-  return {amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
