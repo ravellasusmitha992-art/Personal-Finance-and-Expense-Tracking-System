@@ -84,7 +84,11 @@ const FinanceUtils = (() => {
     return {note:row.note,value:row.value,type:row.type,group:row.group,date};
   }
 
+  function snapshotMatches(previous,current){
+    return (previous===null||typeof previous==='string')&&previous===current;
+  }
+
   // Public API
-  return {transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
