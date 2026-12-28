@@ -1,0 +1,32 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path=os.environ.get('CHROME_EXECUTABLE'), args=['--no-sandbox'])
+    page = browser.new_page(accept_downloads=True)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(Path('index.html').resolve().as_uri())
+    page.click('a[href="#register"]')
+    page.fill('#register-name', 'Insights User')
+    page.fill('#register-email', 'insights@example.com')
+    page.fill('#register-password', 'insight-pass')
+    page.fill('#register-confirm', 'insight-pass')
+    page.click('#register-form button[type=submit]')
+    page.wait_for_selector('#login-panel:not([hidden])')
+    page.fill('#login-email', 'insights@example.com')
+    page.fill('#login-password', 'insight-pass')
+    page.click('#login-form button[type=submit]')
+    page.wait_for_selector('#app-shell:not([hidden])')
+    page.click('#demo')
+    page.click('a[href="#insights"]')
+    page.wait_for_selector('#insight-count')
+    assert page.inner_text('#insight-count') == '5'
+    assert '55,000' in page.inner_text('#insight-income')
+    # Panel checks
+    page.click('#demo')
+    assert page.inner_text('#insight-count') == '0'
+    assert not errors, errors
+    browser.close()
+print('insights passed')
