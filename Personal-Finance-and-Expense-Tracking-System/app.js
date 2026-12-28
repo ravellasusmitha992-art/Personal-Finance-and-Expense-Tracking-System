@@ -245,16 +245,18 @@ $('plan').onsubmit=e=>{
     render();
   }
 };
+function downloadCSV(rows,filename){
+  const link=document.createElement('a');
+  const url=URL.createObjectURL(new Blob(['\ufeff',FinanceUtils.csvText(rows)],{type:'text/csv;charset=utf-8'}));
+  link.href=url;
+  link.download=filename;
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 $('csv').onclick=()=>{
   const table=[['Date','Description','Category','Type','Amount (INR)'],
     ...visible.map(r=>[r.date,r.note,r.group,r.type,(r.value/100).toFixed(2)])];
-  const quote=s=>'"'+(/^[=+@-]/.test(s)?"'":"")+s.replaceAll('"','""')+'"';
-  const csv=table.map(row=>row.map(quote).join(',')).join('\r\n');
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
-  link.download='transactions-'+$('month').value+'.csv';
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  downloadCSV(table,'transactions-'+$('month').value+'.csv');
 };
 $('month').onchange=()=>{
   const user=checkSession();
