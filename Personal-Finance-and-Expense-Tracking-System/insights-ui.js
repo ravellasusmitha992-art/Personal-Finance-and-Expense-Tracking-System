@@ -99,3 +99,10 @@ insightPanels.push(rows=>{
   return {id:'insight-bands',title:'Expense size ranges',detail:'Each expense is counted exactly once in its amount range.',
     columns:['Amount range','Count','Total'],rows:bands.map(band=>[band.label,band.count,money(band.total)])};
 });
+
+insightPanels.push(rows=>{
+  const categories=SpendingInsights.categoryConcentration(rows);
+  return {id:'insight-concentration',title:'Category concentration',detail:'Share of total recorded expenses by category.',
+    columns:['Category','Expense count','Share','Total'],
+    rows:categories.map(group=>[group.category,group.count,(group.share*100).toFixed(1)+'%',money(group.total)])};
+});

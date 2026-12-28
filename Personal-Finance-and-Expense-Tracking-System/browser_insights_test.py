@@ -31,6 +31,8 @@ with sync_playwright() as playwright:
     assert 'No matching transactions' in page.inner_text('#insight-repeated')
     assert page.locator('#insight-bands tbody tr').count() == 5
     assert '12,500' in page.inner_text('#insight-bands')
+    assert page.locator('#insight-concentration tbody tr').count() == 4
+    assert 'Housing' in page.locator('#insight-concentration tbody tr').first.inner_text()
     # Panel checks
     page.click('#demo')
     assert page.inner_text('#insight-count') == '0'

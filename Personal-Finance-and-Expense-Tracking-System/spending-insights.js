@@ -61,7 +61,19 @@ const SpendingInsights=(()=>{
     return bands.map(({label,count,total})=>({label,count,total}));
   }
 
+  function categoryConcentration(rows){
+    const groups=new Map();
+    let total=0;
+    for(const row of rows){
+      if(row.type!=='Expense') continue;
+      const group=groups.get(row.group)||{category:row.group,total:0,count:0};
+      group.total+=row.value;group.count++;groups.set(row.group,group);total+=row.value;
+    }
+    return [...groups.values()].sort((a,b)=>b.total-a.total||a.category.localeCompare(b.category))
+      .map(group=>({...group,share:total?group.total/total:0}));
+  }
+
   // Public API
-  return {expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
+  return {categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
