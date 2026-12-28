@@ -169,7 +169,22 @@ const FinanceUtils = (() => {
     return {added,skipped,rows:[...added,...existing],months:[...new Set(added.map(row=>row.date.slice(0,7)))]};
   }
 
+  function financeExport(finance,exportedAt){
+    const rows=finance.rows.map(row=>{
+      const output={date:row.date,note:row.note,group:row.group,type:row.type,value:row.value};
+      for(const name of ['occurrenceId','recurringTransactionId','description']){
+        if(typeof row[name]==='string') output[name]=row[name];
+      }
+      return output;
+    });
+    const limits=Object.fromEntries(Object.entries(finance.limits));
+    const categoryLimits=Object.fromEntries(Object.entries(finance.categoryLimits||{}).map(([month,entries])=>
+      [month,Object.fromEntries(Object.entries(entries))]));
+    return {format:'personal-finance-transactions-budgets',version:1,currency:'INR',amountUnit:'paise',
+      exportedAt,rows,limits,categoryLimits};
+  }
+
   // Public API
-  return {planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {financeExport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
