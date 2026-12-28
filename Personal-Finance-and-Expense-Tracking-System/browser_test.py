@@ -174,7 +174,14 @@ with sync_playwright() as p:
  t.fill('#goal-date','2030-06-01')
  t.fill('#goal-description','Summer trip')
  t.click('#goal-form button.primary')
- t.locator('.goal-card').filter(has_text='Vacation fund').get_by_role('button',name='Edit Vacation fund').click()
+ t.click('#add-goal')
+ t.fill('#goal-name','Vacation fund')
+ t.fill('#goal-target','1000')
+ t.fill('#goal-saved','100')
+ t.fill('#goal-date','2030-07-01')
+ t.click('#goal-form button.primary')
+ assert t.locator('.goal-card').filter(has_text='Vacation fund').count() == 2
+
  t.fill('#goal-name','Cancelled edit')
  t.click('[data-close-dialog="goal-editor"]')
  assert 'Vacation fund' in t.inner_text('#goal-list')
