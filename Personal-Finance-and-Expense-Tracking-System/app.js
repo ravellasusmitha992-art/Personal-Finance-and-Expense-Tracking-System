@@ -29,6 +29,7 @@ let personal={rows:[],limits:{}};
 let activeFinanceEmail=null;
 let financeStorageKey=key;
 let financeDataError='';
+let financeSavedSnapshot=null;
 let writable=true;
 try {
   const saved=JSON.parse(localStorage.getItem(key));
@@ -49,7 +50,13 @@ function save(next, alertMonths=[]){
   if(isPersonalData){
     try {
       if(!writable) throw Error();
-      localStorage.setItem(financeStorageKey,JSON.stringify(next));
+      if(!FinanceUtils.snapshotMatches(financeSavedSnapshot,localStorage.getItem(financeStorageKey))){
+        alert('Finance data changed in another tab. Refresh before saving to avoid overwriting it.');
+        return false;
+      }
+      const serialized=JSON.stringify(next);
+      localStorage.setItem(financeStorageKey,serialized);
+      financeSavedSnapshot=serialized;
       personal=next;
     } catch {
       alert('Unable to save. Check browser storage settings and available space.');
@@ -175,6 +182,7 @@ function activateFinanceUser(user){
       }
     }
     if(!isFinanceData(next)) throw Error('Finance data is invalid.');
+    financeSavedSnapshot=localStorage.getItem(accountKey);
     personal=next;
     data=personal;
     financeStorageKey=accountKey;
@@ -3292,6 +3300,7 @@ function logout() {
   $('user-name').textContent = '';
   activeFinanceEmail=null;
   financeStorageKey=key;
+  financeSavedSnapshot=null;
   personal={rows:[],limits:{}};
   data=personal;
   financeDataError='';
@@ -3626,9 +3635,10 @@ document.querySelectorAll('[data-close-dialog]').forEach(button => {
 
 window.addEventListener('storage', event => {
   const hash = window.location.hash;
-  if (!['#overview', '#health', '#reports', '#recurring', '#notifications'].includes(hash)) return;
+  if (hash !== '#overview' && !Object.hasOwn(dashboardPages,hash)) return;
   const user = checkSession();
   if (!user) {
+    document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
     routeApplication();
     return;
   }
@@ -3639,6 +3649,12 @@ window.addEventListener('storage', event => {
     recurringKeyForCurrentUser, notificationKeyForCurrentUser];
   if (event.key === null || watchedKeys.includes(event.key)) {
     if (event.key === null || event.key === financeKeyForCurrentUser) {
+      if ($('editor').open || $('planner').open) {
+        $('editor').close();
+        $('planner').close();
+        editing=null;
+        alert('Transactions or budgets changed in another tab. Reopen the editor to make changes.');
+      }
       activeFinanceEmail = null;
       activateFinanceUser(user);
     }
