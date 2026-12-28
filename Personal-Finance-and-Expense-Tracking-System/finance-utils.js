@@ -413,7 +413,41 @@ const FinanceUtils = (() => {
     return {error:'',sourceMonth,destinationMonth,hasSource,hasChanges,data:nextData,copied,skipped,preserved};
   }
 
+  function sortSavingsGoals(goals,sort='default'){
+    if(!Array.isArray(goals)) return [];
+    const copy=goals.slice();
+    const compareNullable=(a,b,direction)=>{
+      if(a===null&&b===null) return 0;
+      if(a===null) return 1;
+      if(b===null) return -1;
+      if(typeof a==='string'&&typeof b==='string') return direction*(a<b?-1:a>b?1:0);
+      return direction*(a-b);
+    };
+    const comparators={
+      'progress-desc':(a,b)=>compareNullable(a.progress,b.progress,-1),
+      'progress-asc':(a,b)=>compareNullable(a.progress,b.progress,1),
+      'target-desc':(a,b)=>compareNullable(a.target,b.target,-1),
+      'target-asc':(a,b)=>compareNullable(a.target,b.target,1),
+      'remaining-asc':(a,b)=>compareNullable(a.remaining,b.remaining,1),
+      'date-asc':(a,b)=>compareNullable(a.date,b.date,1),
+      'date-desc':(a,b)=>compareNullable(a.date,b.date,-1)
+    };
+    if(!Object.hasOwn(comparators,sort)) return copy;
+    const compare=comparators[sort];
+    return copy.map((goal,index)=>{
+      const isObj=goal!==null&&typeof goal==='object';
+      const target=isObj&&Number.isFinite(goal.targetPaise)&&goal.targetPaise>0?goal.targetPaise:null;
+      const saved=isObj&&Number.isFinite(goal.savedPaise)&&goal.savedPaise>=0?goal.savedPaise:null;
+      const validAmounts=target!==null&&saved!==null;
+      const complete=validAmounts&&saved>=target;
+      const progress=validAmounts?(complete?1:Math.min(1,saved/target)):null;
+      const remaining=validAmounts?Math.max(0,target-saved):null;
+      const date=isObj&&isDate(goal.targetDate)?goal.targetDate:null;
+      return {goal,index,target,progress,remaining,date,complete};
+    }).sort((a,b)=>compare(a,b)||a.index-b.index).map(entry=>entry.goal);
+  }
+
   // Public API
-  return {planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
