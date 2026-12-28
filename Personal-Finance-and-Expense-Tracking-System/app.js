@@ -3635,9 +3635,10 @@ document.querySelectorAll('[data-close-dialog]').forEach(button => {
 
 window.addEventListener('storage', event => {
   const hash = window.location.hash;
-  if (!['#overview', '#health', '#reports', '#recurring', '#notifications'].includes(hash)) return;
+  if (hash !== '#overview' && !Object.hasOwn(dashboardPages,hash)) return;
   const user = checkSession();
   if (!user) {
+    document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
     routeApplication();
     return;
   }
@@ -3648,6 +3649,12 @@ window.addEventListener('storage', event => {
     recurringKeyForCurrentUser, notificationKeyForCurrentUser];
   if (event.key === null || watchedKeys.includes(event.key)) {
     if (event.key === null || event.key === financeKeyForCurrentUser) {
+      if ($('editor').open || $('planner').open) {
+        $('editor').close();
+        $('planner').close();
+        editing=null;
+        alert('Transactions or budgets changed in another tab. Reopen the editor to make changes.');
+      }
       activeFinanceEmail = null;
       activateFinanceUser(user);
     }
