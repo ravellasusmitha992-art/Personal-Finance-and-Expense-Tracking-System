@@ -29,6 +29,8 @@ with sync_playwright() as playwright:
     assert page.locator('#insight-weekdays tbody tr').count() == 7
     assert 'Monday' in page.inner_text('#insight-weekdays')
     assert 'No matching transactions' in page.inner_text('#insight-repeated')
+    assert page.locator('#insight-bands tbody tr').count() == 5
+    assert '12,500' in page.inner_text('#insight-bands')
     # Panel checks
     page.click('#demo')
     assert page.inner_text('#insight-count') == '0'
