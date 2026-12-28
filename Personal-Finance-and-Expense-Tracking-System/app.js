@@ -215,7 +215,8 @@ function openEntry(r){
   $('kind').value=r?.type||'Expense';
   setGroups();
   const month=$('month').value;
-  $('day').value=r?.date||(today.startsWith(month)?today:month+'-01');
+  const currentDate=localIsoDate();
+  $('day').value=r?.date||(currentDate.startsWith(month)?currentDate:month+'-01');
   if(r){
     $('category').value=r.group;
     $('note').value=r.note;
