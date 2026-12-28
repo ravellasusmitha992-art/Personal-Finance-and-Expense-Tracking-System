@@ -800,10 +800,10 @@ table{color:var(--text-primary)}
 #insight-period-comparison td{white-space:nowrap}
 #insight-category-budget td{white-space:nowrap}
 
-.transaction-file-actions{display:flex;flex-wrap:wrap;gap:8px}
-#csv-import-dialog,#json-import-dialog{width:min(560px,calc(100% - 32px));max-height:90vh;overflow:auto}
-#csv-import-rows ol,#json-import-preview ol{padding-left:24px;max-height:220px;overflow:auto}
-#csv-import-rows li,#json-import-preview li{padding:5px 0;overflow-wrap:anywhere}
+.transaction-file-actions,.budget-actions{display:flex;flex-wrap:wrap;gap:8px}
+#csv-import-dialog,#json-import-dialog,#budget-copy-dialog{width:min(560px,calc(100% - 32px));max-height:90vh;overflow:auto}
+#csv-import-rows ol,#json-import-preview ol,#budget-copy-preview ol{padding-left:24px;max-height:220px;overflow:auto}
+#csv-import-rows li,#json-import-preview li,#budget-copy-preview li{padding:5px 0;overflow-wrap:anywhere}
 
 #csv-import-dialog .inline-checkbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #csv-import-dialog .inline-checkbox input{width:auto;margin:0}
