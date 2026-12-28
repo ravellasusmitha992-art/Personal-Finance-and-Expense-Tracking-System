@@ -23,7 +23,14 @@ const FinanceUtils = (() => {
     return '';
   }
 
+  function csvCell(value) {
+    const text=value==null?'':String(value);
+    const safe=typeof value==='string'&&/^[\s\u0000-\u001f]*[=+@-]/u.test(text)?"'"+text:text;
+    return '"'+safe.replaceAll('"','""')+'"';
+  }
+  function csvText(rows) {return rows.map(row=>row.map(csvCell).join(',')).join('\r\n');}
+
   // Public API
-  return {isDate, isMonth, parsePaise, validateTransaction, };
+  return {csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
