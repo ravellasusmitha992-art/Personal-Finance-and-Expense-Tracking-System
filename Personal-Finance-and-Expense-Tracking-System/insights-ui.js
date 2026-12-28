@@ -113,3 +113,9 @@ insightPanels.push(rows=>{
     detail:'Scheduled occurrences are entries created by the recurring-transactions system; other entries are not assumed to be discretionary.',
     columns:['Origin','Count','Total'],rows:groups.map(group=>[group.label,group.count,money(group.total)])};
 });
+
+insightPanels.push(rows=>{
+  const sources=SpendingInsights.incomeSources(rows);
+  return {id:'insight-income-sources',title:'Income sources',detail:'Income share by category; based only on recorded amounts.',
+    columns:['Category','Count','Share','Income'],rows:sources.map(source=>[source.category,source.count,(source.share*100).toFixed(1)+'%',money(source.total)])};
+});
