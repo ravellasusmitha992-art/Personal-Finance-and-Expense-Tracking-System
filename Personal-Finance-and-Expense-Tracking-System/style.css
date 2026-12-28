@@ -807,3 +807,6 @@ table{color:var(--text-primary)}
 
 #csv-import-dialog .inline-checkbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #csv-import-dialog .inline-checkbox input{width:auto;margin:0}
+
+#previous-budget-summary{font-size:14px;color:var(--text-secondary);margin-top:12px}
+#copy-previous-budget{margin-bottom:10px}

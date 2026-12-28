@@ -70,6 +70,17 @@ with sync_playwright() as playwright:
     assert backup['format']=='personal-finance-transactions-budgets'
     assert any(row['note']=='Imported lunch' for row in backup['rows'])
     assert 'password' not in backup and 'accounts' not in backup
+    page.click('#previous-month')
+    page.click('#limit')
+    page.fill('#cap','8000')
+    page.click('#plan button.primary')
+    page.click('#next-month')
+    page.click('#limit')
+    assert page.locator('#copy-previous-budget').is_visible()
+    page.click('#copy-previous-budget')
+    assert float(page.locator('#cap').input_value())==8000
+    page.click('#plan button.primary')
+    assert '8,000' in page.inner_text('#usage')
     assert not errors, errors
     browser.close()
 print('overview passed')
