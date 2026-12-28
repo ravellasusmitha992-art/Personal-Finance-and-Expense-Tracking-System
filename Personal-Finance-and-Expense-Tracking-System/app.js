@@ -126,6 +126,7 @@ function render(){
   $('list').replaceChildren();
   $('csv').disabled=!visible.length;
   $('import-preview').disabled=data!==personal||!activeFinanceEmail||!writable;
+  $('export-finance-json').disabled=data!==personal||!activeFinanceEmail||!writable;
   $('csv').setAttribute('aria-label','Export CSV ('+filteredTotals.count+' matching transactions)');
   if(!visible.length) $('list').append(node('p',rows.length?'No matching transactions.':'Add a transaction or try the demo.','empty'));
   const page=FinanceUtils.paginate(visible,transactionPage);
@@ -294,14 +295,24 @@ $('plan').onsubmit=e=>{
     render();
   }
 };
-function downloadCSV(rows,filename){
+function downloadBlob(blob,filename){
   const link=document.createElement('a');
-  const url=URL.createObjectURL(new Blob(['\ufeff',FinanceUtils.csvText(rows)],{type:'text/csv;charset=utf-8'}));
+  const url=URL.createObjectURL(blob);
   link.href=url;
   link.download=filename;
   document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
+function downloadCSV(rows,filename){
+  downloadBlob(new Blob(['\ufeff',FinanceUtils.csvText(rows)],{type:'text/csv;charset=utf-8'}),filename);
+}
+$('export-finance-json').onclick=()=>{
+  if(!csvAccountAvailable()) return;
+  const exported=FinanceUtils.financeExport(data,new Date().toISOString());
+  downloadBlob(new Blob([JSON.stringify(exported,null,2)],{type:'application/json;charset=utf-8'}),
+    'finance-transactions-budgets-'+localIsoDate()+'.json');
+};
 $('csv').onclick=()=>{
   const table=[['Date','Description','Category','Type','Amount (INR)'],
     ...visible.map(r=>[r.date,r.note,r.group,r.type,(r.value/100).toFixed(2)])];
