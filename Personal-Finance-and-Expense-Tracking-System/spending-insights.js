@@ -95,7 +95,22 @@ const SpendingInsights=(()=>{
       .map(source=>({...source,share:total?source.total/total:0}));
   }
 
+  function cashFlowTimeline(rows){
+    const days=new Map();
+    for(const row of rows){
+      const day=days.get(row.date)||{date:row.date,income:0,expenses:0};
+      if(row.type==='Income') day.income+=row.value;
+      if(row.type==='Expense') day.expenses+=row.value;
+      days.set(row.date,day);
+    }
+    let cumulative=0;
+    return [...days.values()].sort((a,b)=>a.date.localeCompare(b.date)).map(day=>{
+      const net=day.income-day.expenses;cumulative+=net;
+      return {...day,net,cumulative};
+    });
+  }
+
   // Public API
-  return {incomeSources, expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
+  return {cashFlowTimeline, incomeSources, expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
