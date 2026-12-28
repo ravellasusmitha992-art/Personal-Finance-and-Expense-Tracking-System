@@ -29,6 +29,15 @@ with sync_playwright() as playwright:
         page.click('#csv')
     export = Path(event.value.path()).read_text(encoding='utf-8-sig')
     assert 'Groceries' in export and 'Rent' not in export
+    page.fill('#transaction-min','4000')
+    assert 'No matching transactions' in page.inner_text('#list')
+    page.fill('#transaction-min','3000')
+    page.fill('#transaction-max','4000')
+    assert 'Groceries' in page.inner_text('#list')
+    page.fill('#transaction-max','2000')
+    assert 'Minimum amount' in page.inner_text('#amount-filter-error')
+    page.click('#clear-filters')
+    page.select_option('#transaction-category','Food')
     page.get_by_role('button',name='Copy transaction Groceries').click()
     assert page.locator('#heading').inner_text() == 'Duplicate transaction'
     assert page.locator('#note').input_value() == 'Groceries'

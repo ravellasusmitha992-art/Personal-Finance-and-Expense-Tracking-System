@@ -88,7 +88,19 @@ const FinanceUtils = (() => {
     return (previous===null||typeof previous==='string')&&previous===current;
   }
 
+  function amountRange(minimum,maximum){
+    const min=String(minimum).trim()===''?0:parsePaise(minimum,true);
+    const max=String(maximum).trim()===''?99999999900:parsePaise(maximum,true);
+    if(min===null||max===null) return {error:'Enter valid amounts with up to two decimal places.'};
+    if(min>max) return {error:'Minimum amount cannot exceed maximum amount.'};
+    return {min,max,error:''};
+  }
+  function withinAmount(rows,range){
+    if(range.error) return [];
+    return rows.filter(row=>row.value>=range.min&&row.value<=range.max);
+  }
+
   // Public API
-  return {snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
