@@ -109,6 +109,7 @@
 <dialog id="planner"><form id="plan">
 <nav><h2>Monthly budget</h2><button type="button" onclick="this.closest('dialog').close()">×</button></nav>
 <label>Spending limit in ₹ (0 clears it)<input id="cap" required type="number" min="0" max="999999999" step=".01"></label>
+<small>Use 0 to clear the selected month’s spending limit.</small>
 <button class="primary">Save budget</button></form></dialog>
 
 <dialog id="goal-editor" aria-labelledby="goal-form-heading"><form id="goal-form" novalidate>
@@ -200,6 +201,7 @@
 <nav><button type="button" data-close-dialog="recurring-editor">Cancel</button><button class="primary" type="submit">Save recurring transaction</button></nav>
 </form>
 </dialog>
+<script src="finance-utils.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

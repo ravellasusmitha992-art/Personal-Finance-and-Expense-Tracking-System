@@ -1,0 +1,29 @@
+'use strict';
+const FinanceUtils = (() => {
+  function isMonth(value) {
+    return typeof value === 'string' && /^(?:19\d{2}|[2-9]\d{3})-(?:0[1-9]|1[0-2])$/.test(value);
+  }
+  function isDate(value) {
+    if(typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || !isMonth(value.slice(0,7))) return false;
+    const [year,month,day]=value.split('-').map(Number);
+    return day>0 && day<=new Date(Date.UTC(year,month,0)).getUTCDate();
+  }
+  function parsePaise(value,allowZero=false) {
+    const text=String(value).trim();
+    if(!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(text)) return null;
+    const [whole,fraction='']=text.split('.');
+    const paise=Number(whole||0)*100+Number(fraction.padEnd(2,'0'));
+    return Number.isSafeInteger(paise)&&paise<=99999999900&&(allowZero?paise>=0:paise>0)?paise:null;
+  }
+  function validateTransaction(record,categories) {
+    if(!record||typeof record.note!=='string'||!record.note.trim()||record.note.length>80) return 'Enter a description of 1–80 characters.';
+    if(!Object.hasOwn(categories,record.type)||!categories[record.type].includes(record.group)) return 'Select a valid type and category.';
+    if(!isDate(record.date)) return 'Select a valid transaction date.';
+    if(!Number.isSafeInteger(record.value)||record.value<=0||record.value>99999999900) return 'Enter a positive amount with up to two decimal places.';
+    return '';
+  }
+
+  // Public API
+  return {isDate, isMonth, parsePaise, validateTransaction, };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;

@@ -209,8 +209,10 @@ $('entry').onsubmit=e=>{
       recurringTransactionId:editing.recurringTransactionId,
       description:editing.description
     }:{}),
-    note:$('note').value.trim(),value:paise($('amount')),type:$('kind').value,
+    note:$('note').value.trim(),value:FinanceUtils.parsePaise($('amount').value),type:$('kind').value,
     date:$('day').value,group:$('category').value};
+  const error=FinanceUtils.validateTransaction(record,groups);
+  if(error){ alert(error); return; }
   const alertMonths=[...new Set([record.date.slice(0,7),
     ...(editing?[editing.date.slice(0,7)]:[])])];
   if(save({...data,rows:[record,...data.rows.filter(r=>r!==editing)]},alertMonths)){
@@ -232,7 +234,12 @@ $('limit').onclick=()=>{
 };
 $('plan').onsubmit=e=>{
   e.preventDefault();
-  if(save({...data,limits:{...data.limits,[$('month').value]:paise($('cap'))}},
+  const value=FinanceUtils.parsePaise($('cap').value,true);
+  if(value===null || !FinanceUtils.isMonth($('month').value)){
+    alert('Enter a valid budget amount and month.');
+    return;
+  }
+  if(save({...data,limits:{...data.limits,[$('month').value]:value}},
     [$('month').value])){
     $('planner').close();
     render();
