@@ -181,12 +181,20 @@ with sync_playwright() as p:
  t.fill('#goal-date','2030-07-01')
  t.click('#goal-form button.primary')
  assert t.locator('.goal-card').filter(has_text='Vacation fund').count() == 2
+ t.locator('.goal-card').filter(has_text='Vacation fund').nth(1).get_by_role('button',name='Edit Vacation fund').click()
+ assert t.locator('#goal-description').input_value() == 'Summer trip'
+ t.fill('#goal-description','Emergency savings')
+ t.click('#goal-form button.primary')
+ t.locator('.goal-card').filter(has_text='Vacation fund').nth(1).get_by_role('button',name='Edit Vacation fund').click()
+ assert t.locator('#goal-description').input_value() == 'Emergency savings'
+ t.click('[data-close-dialog="goal-editor"]')
+ t.locator('.goal-card').filter(has_text='Vacation fund').nth(1).get_by_role('button',name='Edit Vacation fund').click()
 
  t.fill('#goal-name','Cancelled edit')
  t.click('[data-close-dialog="goal-editor"]')
  assert 'Vacation fund' in t.inner_text('#goal-list')
  assert 'Cancelled edit' not in t.inner_text('#goal-list')
- t.locator('.goal-card').filter(has_text='Vacation fund').get_by_role('button',name='Edit Vacation fund').click()
+ t.locator('.goal-card').filter(has_text='Vacation fund').nth(1).get_by_role('button',name='Edit Vacation fund').click()
  t.fill('#goal-name','')
  t.click('#goal-form button.primary')
  assert 'Goal name is required' in t.inner_text('#goal-form-message')
@@ -229,7 +237,7 @@ with sync_playwright() as p:
  assert 'Travel fund' in t.inner_text('#goal-list')
  t.evaluate("localStorage.setItem = window.__originalSavingsSetItem; delete window.__originalSavingsSetItem;")
  t.locator('.goal-card').filter(has_text='Travel fund').get_by_role('button',name='Delete Travel fund').click()
- assert 'Vacation fund' not in t.inner_text('#goal-list')
+ assert t.locator('.goal-card').filter(has_text='Vacation fund').count() == 1
  assert 'Travel fund' not in t.inner_text('#goal-list')
  t.reload()
  assert 'Rainy day fund' in t.inner_text('#goal-list')
@@ -747,3 +755,4 @@ with sync_playwright() as p:
  assert grace_notifications is None
  assert t.locator('#notification-count').is_hidden()
  print('passed')
+
