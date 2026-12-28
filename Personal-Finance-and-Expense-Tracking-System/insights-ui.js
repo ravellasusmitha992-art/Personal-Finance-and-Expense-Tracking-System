@@ -93,3 +93,9 @@ insightPanels.push(rows=>{
     detail:'Matches descriptions ignoring case and extra spaces within the same category. Showing up to ten groups.',
     columns:['Description','Category','Count','Total'],rows:repeated.slice(0,10).map(group=>[group.note,group.category,group.count,money(group.total)])};
 });
+
+insightPanels.push(rows=>{
+  const bands=SpendingInsights.expenseBands(rows);
+  return {id:'insight-bands',title:'Expense size ranges',detail:'Each expense is counted exactly once in its amount range.',
+    columns:['Amount range','Count','Total'],rows:bands.map(band=>[band.label,band.count,money(band.total)])};
+});

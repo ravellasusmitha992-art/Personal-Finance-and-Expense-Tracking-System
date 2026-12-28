@@ -45,7 +45,23 @@ const SpendingInsights=(()=>{
     return [...groups.values()].filter(group=>group.count>1).sort((a,b)=>b.count-a.count||b.total-a.total||a.note.localeCompare(b.note));
   }
 
+  function expenseBands(rows){
+    const bands=[
+      {label:'Below ₹100',max:10000,count:0,total:0},
+      {label:'₹100–₹499.99',max:50000,count:0,total:0},
+      {label:'₹500–₹999.99',max:100000,count:0,total:0},
+      {label:'₹1,000–₹4,999.99',max:500000,count:0,total:0},
+      {label:'₹5,000 and above',max:Infinity,count:0,total:0}
+    ];
+    for(const row of rows){
+      if(row.type!=='Expense') continue;
+      const band=bands.find(entry=>row.value<entry.max);
+      if(band){band.count++;band.total+=row.value;}
+    }
+    return bands.map(({label,count,total})=>({label,count,total}));
+  }
+
   // Public API
-  return {repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
+  return {expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
