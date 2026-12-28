@@ -125,7 +125,15 @@ function render(){
     info.append(node('small',r.group+' · '+r.date));
     edit.onclick=()=>openEntry(r);
     const credit=r.type==='Income';
-    row.append(info,node('b',(credit?'+':'−')+money(r.value),credit?'green':''),edit);
+    const duplicate=node('button','Copy');
+    duplicate.type='button';
+    duplicate.setAttribute('aria-label','Copy transaction '+r.note);
+    duplicate.onclick=()=>{
+      const currentDate=localIsoDate();
+      const draftDate=currentDate.startsWith(month)?currentDate:month+'-01';
+      openEntry(null,FinanceUtils.transactionDraft(r,draftDate));
+    };
+    row.append(info,node('b',(credit?'+':'−')+money(r.value),credit?'green':''),edit,duplicate);
     $('list').append(row);
   }
 }
@@ -207,20 +215,21 @@ $('demo').onclick=()=>{
 function setGroups(){
   $('category').replaceChildren(...groups[$('kind').value].map(g=>new Option(g,g)));
 }
-function openEntry(r){
+function openEntry(r,draft=null){
   editing=r;
+  const details=r||draft;
   $('entry').reset();
-  $('heading').textContent=r?'Edit transaction':'Add transaction';
+  $('heading').textContent=r?'Edit transaction':draft?'Duplicate transaction':'Add transaction';
   $('remove').hidden=!r;
-  $('kind').value=r?.type||'Expense';
+  $('kind').value=details?.type||'Expense';
   setGroups();
   const month=$('month').value;
   const currentDate=localIsoDate();
-  $('day').value=r?.date||(currentDate.startsWith(month)?currentDate:month+'-01');
-  if(r){
-    $('category').value=r.group;
-    $('note').value=r.note;
-    $('amount').value=r.value/100;
+  $('day').value=details?.date||(currentDate.startsWith(month)?currentDate:month+'-01');
+  if(details){
+    $('category').value=details.group;
+    $('note').value=details.note;
+    $('amount').value=details.value/100;
   }
   $('editor').showModal();
 }
