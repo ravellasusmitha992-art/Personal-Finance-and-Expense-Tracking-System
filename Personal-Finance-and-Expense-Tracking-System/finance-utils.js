@@ -332,7 +332,88 @@ const FinanceUtils = (() => {
     return {fromMonth:previousMonth,toMonth:month,amount};
   }
 
+  function planPreviousBudgetCopy(finance,destinationMonth,categories){
+    const isRecord=obj=>obj!==null&&typeof obj==='object'&&!Array.isArray(obj);
+    const isPositiveBudget=amount=>Number.isSafeInteger(amount)&&amount>0&&amount<=99999999900;
+    const empty=(error,sourceMonth=null)=>({
+      error,sourceMonth,destinationMonth:typeof destinationMonth==='string'?destinationMonth:'',
+      hasSource:false,hasChanges:false,data:null,copied:[],skipped:[],preserved:[]
+    });
+    if(!isMonth(destinationMonth)) return empty('Select a valid destination month.');
+    const sourceMonth=shiftMonth(destinationMonth,-1);
+    if(!sourceMonth) return empty('No previous month is available for the selected month.');
+    const base=isRecord(finance)?finance:{rows:[],limits:{}};
+    const existingLimits=isRecord(base.limits)?base.limits:{};
+    const existingCategoryLimits=isRecord(base.categoryLimits)?base.categoryLimits:{};
+    const sourceCategories=isRecord(existingCategoryLimits[sourceMonth])?existingCategoryLimits[sourceMonth]:{};
+    const destCategories=isRecord(existingCategoryLimits[destinationMonth])?existingCategoryLimits[destinationMonth]:{};
+    const allowedExpenseCategories=categories&&Array.isArray(categories.Expense)?categories.Expense:null;
+
+    const copied=[];
+    const skipped=[];
+    const preserved=[];
+    const nextLimits={...existingLimits};
+    let copyOverall=false;
+
+    const offer=previousBudgetOffer(existingLimits,destinationMonth);
+    const sourceOverall=existingLimits[sourceMonth];
+    const destOverall=existingLimits[destinationMonth];
+    if(offer){
+      nextLimits[destinationMonth]=offer.amount;
+      copied.push({scope:'overall',label:'Monthly budget',category:null,amount:offer.amount});
+      copyOverall=true;
+    }else if(isPositiveBudget(sourceOverall)&&destOverall>0){
+      skipped.push({scope:'overall',label:'Monthly budget',category:null,sourceAmount:sourceOverall,existingAmount:destOverall});
+    }else if(destOverall>0){
+      preserved.push({scope:'overall',label:'Monthly budget',category:null,amount:destOverall});
+    }
+
+    const nextDestCategories={...destCategories};
+    let copyCategoryCount=0;
+    const handledCategories=new Set();
+    for(const [category,amount] of Object.entries(sourceCategories)){
+      if(allowedExpenseCategories&&!allowedExpenseCategories.includes(category)) continue;
+      if(!isPositiveBudget(amount)) continue;
+      handledCategories.add(category);
+      const existing=destCategories[category];
+      if(Object.hasOwn(destCategories,category)&&existing>0){
+        skipped.push({scope:'category',label:category,category,sourceAmount:amount,existingAmount:existing});
+      }else{
+        nextDestCategories[category]=amount;
+        copied.push({scope:'category',label:category,category,amount});
+        copyCategoryCount++;
+      }
+    }
+    for(const [category,amount] of Object.entries(destCategories)){
+      if(handledCategories.has(category)) continue;
+      if(allowedExpenseCategories&&!allowedExpenseCategories.includes(category)) continue;
+      if(!isPositiveBudget(amount)) continue;
+      preserved.push({scope:'category',label:category,category,amount});
+    }
+
+    const hasSource=copied.length>0||skipped.length>0;
+    const hasChanges=copyOverall||copyCategoryCount>0;
+    let nextData=null;
+    if(hasChanges){
+      nextData={...base,limits:nextLimits};
+      if(copyCategoryCount>0){
+        const nextCategoryLimits=Object.fromEntries(
+          Object.entries(existingCategoryLimits).map(([month,entries])=>
+            [month,isRecord(entries)?{...entries}:entries])
+        );
+        nextCategoryLimits[destinationMonth]=nextDestCategories;
+        nextData.categoryLimits=nextCategoryLimits;
+      }else if(Object.hasOwn(base,'categoryLimits')&&base.categoryLimits!==undefined){
+        nextData.categoryLimits=Object.fromEntries(
+          Object.entries(existingCategoryLimits).map(([month,entries])=>
+            [month,isRecord(entries)?{...entries}:entries])
+        );
+      }
+    }
+    return {error:'',sourceMonth,destinationMonth,hasSource,hasChanges,data:nextData,copied,skipped,preserved};
+  }
+
   // Public API
-  return {previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;

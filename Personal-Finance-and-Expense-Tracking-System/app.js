@@ -128,6 +128,7 @@ function render(){
   $('import-preview').disabled=data!==personal||!activeFinanceEmail||!writable;
   $('export-finance-json').disabled=data!==personal||!activeFinanceEmail||!writable;
   $('import-finance-json').disabled=data!==personal||!activeFinanceEmail||!writable;
+  $('copy-budget-open').disabled=data!==personal||!activeFinanceEmail||!writable;
   $('csv').setAttribute('aria-label','Export CSV ('+filteredTotals.count+' matching transactions)');
   if(!visible.length) $('list').append(node('p',rows.length?'No matching transactions.':'Add a transaction or try the demo.','empty'));
   const page=FinanceUtils.paginate(visible,transactionPage);
@@ -202,6 +203,7 @@ function activateFinanceUser(user){
     $('demo').textContent='Try demo';
     document.querySelector('footer').textContent='Personal Finance and Expense Tracking System · Saved in this browser';
     clearFinanceImportStatus();
+    clearBudgetCopyFeedback();
     resetFilters();
     return true;
   }catch(error){
@@ -212,6 +214,7 @@ function activateFinanceUser(user){
     financeDataError='Unable to load this account’s transaction and budget data.';
     writable=false;
     clearFinanceImportStatus();
+    clearBudgetCopyFeedback();
     resetFilters();
     alert(financeDataError+' Check browser storage and existing finance data.');
     return false;
@@ -309,6 +312,122 @@ $('plan').onsubmit=e=>{
     $('planner').close();
     render();
   }
+};
+let budgetCopyAccount=null;
+function clearBudgetCopyFeedback(){
+  const status=$('budget-copy-feedback');
+  if(!status) return;
+  status.textContent='';
+  status.hidden=true;
+}
+function setBudgetCopyStatus(message,isError=false){
+  const status=$('budget-copy-status');
+  status.textContent=message;
+  status.className=isError?'form-message':'';
+}
+function clearBudgetCopyPreview(){
+  budgetCopyAccount=null;
+  setBudgetCopyStatus('');
+  $('budget-copy-preview').replaceChildren();
+  $('budget-copy-confirm').disabled=true;
+}
+function renderBudgetCopyPreview(plan){
+  const container=$('budget-copy-preview');
+  container.replaceChildren();
+  if(plan.copied.length){
+    container.append(node('p','Will be copied from '+plan.sourceMonth+' to '+plan.destinationMonth+':'));
+    const list=node('ol','');
+    for(const item of plan.copied){
+      list.append(node('li',item.label+' · '+money(item.amount)));
+    }
+    container.append(list);
+  }
+  if(plan.skipped.length){
+    container.append(node('p','Skipped (existing '+plan.destinationMonth+' value preserved):'));
+    const list=node('ol','');
+    for(const item of plan.skipped){
+      list.append(node('li',item.label+' · keeps '+money(item.existingAmount)+' (skips '+money(item.sourceAmount)+' from '+plan.sourceMonth+')'));
+    }
+    container.append(list);
+  }
+  if(plan.preserved.length){
+    container.append(node('p','Existing '+plan.destinationMonth+' budgets preserved (not in '+plan.sourceMonth+'):'));
+    const list=node('ol','');
+    for(const item of plan.preserved){
+      list.append(node('li',item.label+' · keeps '+money(item.amount)));
+    }
+    container.append(list);
+  }
+}
+function updateBudgetCopyPlan(){
+  const confirmButton=$('budget-copy-confirm');
+  if(budgetCopyAccount!==activeFinanceEmail||!csvAccountAvailable()){
+    setBudgetCopyStatus('Active account changed. Reopen the dialog and try again.',true);
+    $('budget-copy-preview').replaceChildren();
+    confirmButton.disabled=true;
+    return null;
+  }
+  const destinationMonth=$('budget-copy-month').value;
+  const plan=FinanceUtils.planPreviousBudgetCopy(data,destinationMonth,groups);
+  if(plan.error){
+    setBudgetCopyStatus(plan.error,true);
+    $('budget-copy-preview').replaceChildren();
+    confirmButton.disabled=true;
+    return plan;
+  }
+  renderBudgetCopyPreview(plan);
+  if(!plan.hasSource){
+    setBudgetCopyStatus('No budgets found in '+plan.sourceMonth+' to copy into '+plan.destinationMonth+'.'+
+      (plan.preserved.length?' Existing '+plan.destinationMonth+' budgets will be preserved.':''));
+    confirmButton.disabled=true;
+    return plan;
+  }
+  if(!plan.hasChanges){
+    setBudgetCopyStatus('All budgets from '+plan.sourceMonth+' already exist in '+plan.destinationMonth+'. No values will be overwritten.');
+    confirmButton.disabled=true;
+    return plan;
+  }
+  setBudgetCopyStatus('Ready to copy '+plan.copied.length+' budget'+(plan.copied.length===1?'':'s')+
+    ' from '+plan.sourceMonth+' to '+plan.destinationMonth+
+    (plan.skipped.length?' ('+plan.skipped.length+' skipped, existing values preserved)':'')+'.');
+  confirmButton.disabled=false;
+  return plan;
+}
+$('copy-budget-open').onclick=()=>{
+  if(!csvAccountAvailable()) return;
+  clearBudgetCopyFeedback();
+  clearBudgetCopyPreview();
+  budgetCopyAccount=activeFinanceEmail;
+  $('budget-copy-month').value=FinanceUtils.isMonth($('month').value)?$('month').value:localIsoDate().slice(0,7);
+  updateBudgetCopyPlan();
+  $('budget-copy-dialog').showModal();
+};
+$('budget-copy-dialog').addEventListener('close',clearBudgetCopyPreview);
+$('budget-copy-month').onchange=$('budget-copy-month').oninput=()=>{
+  if($('budget-copy-dialog').open) updateBudgetCopyPlan();
+};
+$('budget-copy-confirm').onclick=()=>{
+  if(!$('budget-copy-dialog').open) return;
+  const user=checkSession();
+  if(!user||user.email!==activeFinanceEmail||financeStorageKey!==financeKeyForUser(user)||data!==personal||!writable){
+    setBudgetCopyStatus('Active account changed. Reopen the dialog and try again.',true);
+    return;
+  }
+  const plan=updateBudgetCopyPlan();
+  if(!plan||plan.error||!plan.hasChanges) return;
+  const summary=plan.copied.length+' budget'+(plan.copied.length===1?'':'s');
+  if(!confirm('Copy '+summary+' from '+plan.sourceMonth+' to '+plan.destinationMonth+'? Existing destination budgets will be preserved.')) return;
+  if(!save(plan.data,[plan.destinationMonth])){
+    setBudgetCopyStatus('Unable to save copied budgets. Your existing data has not been changed.',true);
+    return;
+  }
+  $('month').value=plan.destinationMonth;
+  $('budget-copy-dialog').close();
+  resetFilters();
+  const feedback=$('budget-copy-feedback');
+  feedback.textContent='Copied '+summary+' from '+plan.sourceMonth+' to '+plan.destinationMonth+'.'+
+    (plan.skipped.length?' '+plan.skipped.length+' existing budget'+(plan.skipped.length===1?' was':'s were')+' preserved.':'');
+  feedback.hidden=false;
 };
 function downloadBlob(blob,filename){
   const link=document.createElement('a');
@@ -3546,6 +3665,8 @@ function logout() {
   data=personal;
   financeDataError='';
   clearFinanceImportStatus();
+  clearBudgetCopyFeedback();
+  if($('budget-copy-dialog').open) $('budget-copy-dialog').close();
   pendingLoginMessage = 'You have been logged out.';
   pendingLoginSuccess = true;
   const alreadyOnLogin = window.location.hash === '#login';
@@ -3893,6 +4014,7 @@ window.addEventListener('storage', event => {
     if (event.key === null || event.key === financeKeyForCurrentUser) {
       if ($('csv-import-dialog').open) $('csv-import-dialog').close();
       if ($('json-import-dialog').open) $('json-import-dialog').close();
+      if ($('budget-copy-dialog').open) $('budget-copy-dialog').close();
       if ($('editor').open || $('planner').open) {
         $('editor').close();
         $('planner').close();

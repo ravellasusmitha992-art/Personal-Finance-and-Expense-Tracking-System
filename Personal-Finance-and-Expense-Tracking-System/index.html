@@ -89,7 +89,7 @@
 </nav>
 <div class="grid">
 <section class="hero"><span>Net savings</span><h1 id="net"></h1><div class="pair"><div>↙ Income<h2 id="income"></h2></div><div>↗ Expenses<h2 id="expenses"></h2></div></div></section>
-<section><nav><h2>Monthly budget</h2><button id="limit">Set budget</button></nav><h2 id="available"></h2><progress id="meter" value="0"></progress><span id="usage"></span><div id="budget-alerts-overview" class="budget-alert-list" role="status" aria-live="polite"></div></section>
+<section><nav><h2>Monthly budget</h2><div class="budget-actions"><button id="copy-budget-open" type="button">Copy previous budget</button><button id="limit">Set budget</button></div></nav><h2 id="available"></h2><progress id="meter" value="0"></progress><span id="usage"></span><p id="budget-copy-feedback" class="form-message success" role="status" aria-live="polite" hidden></p><div id="budget-alerts-overview" class="budget-alert-list" role="status" aria-live="polite"></div></section>
 </div>
 <div class="grid bottom">
 <section><nav><h2>Transactions</h2><div class="transaction-file-actions"><button id="import-preview" type="button">Preview CSV</button><button id="csv" title="Export every matching transaction, not only this page">↓ Export CSV</button><button id="export-finance-json" type="button" title="Export all months of transaction and budget data; the file contains private financial records">Export JSON</button><button id="import-finance-json" type="button" title="Import transactions and budgets from a previously exported JSON backup">Import JSON</button></div></nav>
@@ -159,6 +159,16 @@
 <p id="previous-budget-summary" role="status" hidden></p>
 <button id="copy-previous-budget" type="button" hidden>Use previous budget amount</button>
 <button class="primary">Save budget</button></form></dialog>
+
+<dialog id="budget-copy-dialog" aria-labelledby="budget-copy-heading">
+<nav><h2 id="budget-copy-heading">Copy previous month’s budget</h2><button type="button" data-close-dialog="budget-copy-dialog" aria-label="Close">×</button></nav>
+<p>Copy the previous month’s overall and category-wise budgets into the selected destination month.</p>
+<label for="budget-copy-month">Destination month<input id="budget-copy-month" type="month" min="1900-01" max="9999-12" required></label>
+<p id="budget-copy-status" role="status" aria-live="polite"></p>
+<div id="budget-copy-preview"></div>
+<nav><button type="button" data-close-dialog="budget-copy-dialog">Cancel</button><button id="budget-copy-confirm" class="primary" type="button" disabled>Copy budgets</button></nav>
+<p>Existing destination budgets are preserved and never overwritten. Transactions and calculations are not modified.</p>
+</dialog>
 
 <dialog id="goal-editor" aria-labelledby="goal-form-heading"><form id="goal-form" novalidate>
 <nav><h2 id="goal-form-heading">Create savings goal</h2><button type="button" data-close-dialog="goal-editor" aria-label="Close">×</button></nav>
