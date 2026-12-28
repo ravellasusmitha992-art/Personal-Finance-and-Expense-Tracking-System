@@ -70,7 +70,16 @@ const FinanceUtils = (() => {
     return {income,expenses,net:income-expenses,count:rows.length};
   }
 
+  function shiftMonth(month,offset){
+    if(!isMonth(month)||!Number.isSafeInteger(offset)) return null;
+    const [year,number]=month.split('-').map(Number);
+    const index=year*12+number-1+offset;
+    const nextYear=Math.floor(index/12),nextMonth=index%12+1;
+    if(nextYear<1900||nextYear>9999) return null;
+    return String(nextYear).padStart(4,'0')+'-'+String(nextMonth).padStart(2,'0');
+  }
+
   // Public API
-  return {transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
