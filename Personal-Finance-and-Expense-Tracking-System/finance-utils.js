@@ -184,7 +184,15 @@ const FinanceUtils = (() => {
       exportedAt,rows,limits,categoryLimits};
   }
 
+  function previousBudgetOffer(limits,month){
+    const previousMonth=shiftMonth(month,-1);
+    if(!previousMonth||limits[month]>0) return null;
+    const amount=limits[previousMonth];
+    if(!Number.isSafeInteger(amount)||amount<=0||amount>99999999900) return null;
+    return {fromMonth:previousMonth,toMonth:month,amount};
+  }
+
   // Public API
-  return {financeExport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {previousBudgetOffer, financeExport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
