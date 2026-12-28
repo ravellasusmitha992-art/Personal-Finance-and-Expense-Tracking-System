@@ -86,3 +86,10 @@ insightPanels.push(rows=>{
     detail:'Recorded amounts grouped by calendar weekday; not normalized by number of weekdays.',
     columns:['Weekday','Transactions','Expenses'],rows:days.map(day=>[day.name,day.count,money(day.total)])};
 });
+
+insightPanels.push(rows=>{
+  const repeated=SpendingInsights.repeatExpenses(rows);
+  return {id:'insight-repeated',title:'Repeated expenses',
+    detail:'Matches descriptions ignoring case and extra spaces within the same category. Showing up to ten groups.',
+    columns:['Description','Category','Count','Total'],rows:repeated.slice(0,10).map(group=>[group.note,group.category,group.count,money(group.total)])};
+});

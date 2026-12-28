@@ -34,7 +34,18 @@ const SpendingInsights=(()=>{
     return days;
   }
 
+  function repeatExpenses(rows){
+    const groups=new Map();
+    for(const row of rows){
+      if(row.type!=='Expense') continue;
+      const key=row.group+'\u0000'+row.note.trim().replace(/\s+/g,' ').toLocaleLowerCase();
+      const group=groups.get(key)||{note:row.note.trim(),category:row.group,count:0,total:0};
+      group.count++;group.total+=row.value;groups.set(key,group);
+    }
+    return [...groups.values()].filter(group=>group.count>1).sort((a,b)=>b.count-a.count||b.total-a.total||a.note.localeCompare(b.note));
+  }
+
   // Public API
-  return {weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
+  return {repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
