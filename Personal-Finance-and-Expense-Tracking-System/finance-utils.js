@@ -100,7 +100,62 @@ const FinanceUtils = (() => {
     return rows.filter(row=>row.value>=range.min&&row.value<=range.max);
   }
 
+  function parseCsvRows(text,maxRows=5001){
+    if(typeof text!=='string'||text.length>1000000) throw Error('CSV must be smaller than 1 MB.');
+    text=text.replace(/^\ufeff/,'');
+    const rows=[];let row=[],field='',quoted=false,closed=false;
+    function pushField(){row.push(field);field='';closed=false;}
+    function pushRow(){
+      pushField();
+      if(row.some(cell=>cell.trim()!=='')) rows.push(row);
+      if(rows.length>maxRows) throw Error('CSV exceeds the supported row limit.');
+      row=[];
+    }
+    for(let index=0;index<text.length;index++){
+      const character=text[index];
+      if(quoted){
+        if(character==='"'){
+          if(text[index+1]==='"'){field+='"';index++;}
+          else{quoted=false;closed=true;}
+        }else field+=character;
+        continue;
+      }
+      if(character===','){pushField();continue;}
+      if(character==='\r'||character==='\n'){
+        if(character==='\r'&&text[index+1]==='\n') index++;
+        pushRow();continue;
+      }
+      if(closed) throw Error('Unexpected text after a quoted CSV field.');
+      if(character==='"'){
+        if(field!=='') throw Error('Unexpected quote in CSV field.');
+        quoted=true;continue;
+      }
+      field+=character;
+    }
+    if(quoted) throw Error('CSV contains an unclosed quoted field.');
+    if(field||row.length||closed) pushRow();
+    return rows;
+  }
+
+  function parseTransactionCsv(text,categories){
+    const rows=parseCsvRows(text);
+    const expected=['date','description','category','type','amount (inr)'];
+    if(!rows.length||rows[0].length!==expected.length||
+      !rows[0].every((cell,index)=>cell.trim().toLowerCase()===expected[index])){
+      throw Error('Use Date, Description, Category, Type, Amount (INR) as the CSV header.');
+    }
+    if(rows.length===1) throw Error('CSV contains no transactions.');
+    return rows.slice(1).map((cells,index)=>{
+      if(cells.length!==5) throw Error('CSV row '+(index+2)+' must contain five columns.');
+      const [date,note,group,type,amount]=cells.map(cell=>cell.trim());
+      const record={date,note,group,type,value:parsePaise(amount)};
+      const error=validateTransaction(record,categories);
+      if(error||/[\u0000-\u001f\u007f]/.test(note)) throw Error('CSV row '+(index+2)+': '+(error||'Description contains control characters.'));
+      return record;
+    });
+  }
+
   // Public API
-  return {amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;

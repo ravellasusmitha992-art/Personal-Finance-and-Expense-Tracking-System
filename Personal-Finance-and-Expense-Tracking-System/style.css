@@ -799,3 +799,8 @@ table{color:var(--text-primary)}
 #insight-period-comparison th:first-child{min-width:105px}
 #insight-period-comparison td{white-space:nowrap}
 #insight-category-budget td{white-space:nowrap}
+
+.transaction-file-actions{display:flex;flex-wrap:wrap;gap:8px}
+#csv-import-dialog{width:min(560px,calc(100% - 32px));max-height:90vh;overflow:auto}
+#csv-import-rows ol{padding-left:24px;max-height:220px;overflow:auto}
+#csv-import-rows li{padding:5px 0;overflow-wrap:anywhere}
