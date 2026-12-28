@@ -316,6 +316,8 @@ function clearCsvPreview(){
   $('csv-import-file').value='';
   $('csv-import-status').textContent='';
   $('csv-import-rows').replaceChildren();
+  $('csv-import-confirm').disabled=true;
+  $('csv-skip-duplicates').checked=true;
 }
 function csvAccountAvailable(){
   const user=checkSession();
@@ -331,6 +333,7 @@ $('csv-import-file').onchange=async()=>{
   const version=++csvPreviewVersion;
   const account=activeFinanceEmail;
   csvPreview=null;
+  $('csv-import-confirm').disabled=true;
   $('csv-import-rows').replaceChildren();
   const file=$('csv-import-file').files[0];
   if(!file){$('csv-import-status').textContent='Choose a CSV file.';return;}
@@ -341,7 +344,7 @@ $('csv-import-file').onchange=async()=>{
     if(version!==csvPreviewVersion||!$('csv-import-dialog').open||account!==activeFinanceEmail||!csvAccountAvailable()) return;
     const rows=FinanceUtils.parseTransactionCsv(content,groups);
     csvPreview={account,rows};
-    $('csv-import-status').textContent=rows.length+' valid transactions. Showing the first '+Math.min(10,rows.length)+'.';
+    updateCsvImportPlan();
     const preview=node('ol','');
     for(const record of rows.slice(0,10)){
       preview.append(node('li',record.date+' · '+record.note+' · '+record.type+' · '+money(record.value)));
@@ -350,6 +353,27 @@ $('csv-import-file').onchange=async()=>{
   }catch(error){
     if(version===csvPreviewVersion&&$('csv-import-dialog').open) $('csv-import-status').textContent=error.message;
   }
+};
+
+function updateCsvImportPlan(){
+  if(!csvPreview||csvPreview.account!==activeFinanceEmail||!csvAccountAvailable()){
+    $('csv-import-confirm').disabled=true;return null;
+  }
+  const plan=FinanceUtils.planTransactionImport(data.rows,csvPreview.rows,$('csv-skip-duplicates').checked);
+  $('csv-import-status').textContent=csvPreview.rows.length+' valid rows: '+plan.added.length+' new, '+plan.skipped+' skipped. Showing up to 10 file rows.';
+  $('csv-import-confirm').disabled=!plan.added.length;
+  return plan;
+}
+$('csv-skip-duplicates').onchange=updateCsvImportPlan;
+$('csv-import-confirm').onclick=()=>{
+  if(!$('csv-import-dialog').open) return;
+  const plan=updateCsvImportPlan();
+  if(!plan||!plan.added.length) return;
+  if(!confirm('Import '+plan.added.length+' new transactions into this account?')) return;
+  if(!save({...data,rows:plan.rows},plan.months)) return;
+  $('month').value=plan.added[0].date.slice(0,7);
+  $('csv-import-dialog').close();
+  resetFilters();
 };
 function selectOverviewMonth(month){
   if(!FinanceUtils.isMonth(month)) return;
@@ -3711,6 +3735,7 @@ window.addEventListener('storage', event => {
     recurringKeyForCurrentUser, notificationKeyForCurrentUser];
   if (event.key === null || watchedKeys.includes(event.key)) {
     if (event.key === null || event.key === financeKeyForCurrentUser) {
+      if ($('csv-import-dialog').open) $('csv-import-dialog').close();
       if ($('editor').open || $('planner').open) {
         $('editor').close();
         $('planner').close();

@@ -128,7 +128,9 @@
 <label>CSV file<input id="csv-import-file" type="file" accept=".csv,text/csv"></label>
 <p id="csv-import-status" role="status" aria-live="polite"></p>
 <div id="csv-import-rows"></div>
-<p>Preview only. No transactions are saved in this step.</p>
+<label class="inline-checkbox"><input id="csv-skip-duplicates" type="checkbox" checked> Skip exact matches, including duplicate rows in the CSV</label>
+<button id="csv-import-confirm" class="primary" type="button" disabled>Import transactions</button>
+<p>Import adds transactions only; existing transactions and budgets are not replaced.</p>
 </dialog>
 <dialog id="editor" aria-labelledby="heading"><form id="entry">
 <nav><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">×</button></nav>
