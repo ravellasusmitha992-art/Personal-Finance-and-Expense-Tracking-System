@@ -30,7 +30,18 @@ const FinanceUtils = (() => {
   }
   function csvText(rows) {return rows.map(row=>row.map(csvCell).join(',')).join('\r\n');}
 
+  function validFinanceData(value,categories){
+    const isRecord=obj=>obj!==null&&typeof obj==='object'&&!Array.isArray(obj);
+    const budget=amount=>Number.isSafeInteger(amount)&&amount>=0&&amount<=99999999900;
+    if(!isRecord(value)||!Array.isArray(value.rows)||!isRecord(value.limits)||
+      !value.rows.every(row=>row&&!validateTransaction(row,categories))) return false;
+    if(!Object.entries(value.limits).every(([month,amount])=>isMonth(month)&&budget(amount))) return false;
+    if(value.categoryLimits===undefined) return true;
+    return isRecord(value.categoryLimits)&&Object.entries(value.categoryLimits).every(([month,entries])=>
+      isMonth(month)&&isRecord(entries)&&Object.entries(entries).every(([category,amount])=>categories.Expense.includes(category)&&budget(amount)));
+  }
+
   // Public API
-  return {csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
