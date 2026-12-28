@@ -103,6 +103,11 @@ function render(){
   visible=FinanceUtils.filterTransactions(rows,{
     query:$('query').value,type:$('filter').value,category:$('transaction-category').value,sort:$('transaction-sort').value
   });
+  const filteredTotals=FinanceUtils.transactionTotals(visible);
+  $('filtered-income').textContent=money(filteredTotals.income);
+  $('filtered-expenses').textContent=money(filteredTotals.expenses);
+  $('filtered-net').textContent=money(filteredTotals.net);
+  $('filtered-net').className=filteredTotals.net<0?'red':'';
   $('list').replaceChildren();
   $('csv').disabled=!visible.length;
   if(!visible.length) $('list').append(node('p',rows.length?'No matching transactions.':'Add a transaction or try the demo.','empty'));

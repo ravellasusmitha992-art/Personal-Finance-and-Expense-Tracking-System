@@ -92,6 +92,11 @@
 <label>Category <select id="transaction-category"><option>All categories</option></select></label>
 <label>Sort <select id="transaction-sort"><option value="date-desc">Newest first</option><option value="date-asc">Oldest first</option><option value="amount-desc">Highest amount</option><option value="amount-asc">Lowest amount</option></select></label>
 </div>
+<div class="filtered-totals" role="group" aria-label="Matching transaction totals" aria-live="polite">
+<div><span>Matching income</span><b id="filtered-income">—</b></div>
+<div><span>Matching expenses</span><b id="filtered-expenses">—</b></div>
+<div><span>Matching net</span><b id="filtered-net">—</b></div>
+</div>
 <div id="list"></div>
 <nav class="transaction-pagination" aria-label="Transaction pages">
 <button id="transaction-previous" type="button">Previous</button>
