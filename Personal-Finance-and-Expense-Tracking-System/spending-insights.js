@@ -73,7 +73,17 @@ const SpendingInsights=(()=>{
       .map(group=>({...group,share:total?group.total/total:0}));
   }
 
+  function expenseOrigins(rows){
+    const result=[{label:'Scheduled occurrences',count:0,total:0},{label:'Other transactions',count:0,total:0}];
+    for(const row of rows){
+      if(row.type!=='Expense') continue;
+      const group=result[typeof row.occurrenceId==='string'&&row.occurrenceId&&typeof row.recurringTransactionId==='string'&&row.recurringTransactionId?0:1];
+      group.count++;group.total+=row.value;
+    }
+    return result;
+  }
+
   // Public API
-  return {categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
+  return {expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
