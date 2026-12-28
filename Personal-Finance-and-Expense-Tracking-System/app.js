@@ -39,6 +39,7 @@ try {
   console.warn('Legacy finance data unavailable or invalid. Account data will be checked on login.');
 }
 let data=personal, editing=null, visible=[];
+let transactionPage=1;
 function save(next, alertMonths=[]){
   if(!isFinanceData(next)){
     alert('Unable to save invalid finance data. Check the values.');
@@ -105,7 +106,12 @@ function render(){
   $('list').replaceChildren();
   $('csv').disabled=!visible.length;
   if(!visible.length) $('list').append(node('p',rows.length?'No matching transactions.':'Add a transaction or try the demo.','empty'));
-  for(const r of visible){
+  const page=FinanceUtils.paginate(visible,transactionPage);
+  transactionPage=page.page;
+  $('transaction-previous').disabled=page.page===1;
+  $('transaction-next').disabled=page.page===page.pages;
+  $('transaction-page').textContent=page.total?page.start+'–'+page.end+' of '+page.total:'0 transactions';
+  for(const r of page.items){
     const row=node('div','','row'), info=node('div',r.note), edit=node('button','Edit');
     info.append(node('small',r.group+' · '+r.date));
     edit.onclick=()=>openEntry(r);
@@ -115,6 +121,7 @@ function render(){
   }
 }
 function resetFilters(){
+  transactionPage=1;
   $('query').value='';
   $('filter').selectedIndex=0;
   $('transaction-category').selectedIndex=0;
@@ -273,8 +280,11 @@ $('month').onchange=()=>{
 for(const category of [...new Set([...groups.Expense,...groups.Income])].sort()){
   $('transaction-category').add(new Option(category,category));
 }
-$('filter').onchange=$('query').oninput=render;
-$('transaction-category').onchange=$('transaction-sort').onchange=render;
+function resetTransactionPage(){transactionPage=1;render();}
+$('filter').onchange=$('query').oninput=resetTransactionPage;
+$('transaction-category').onchange=$('transaction-sort').onchange=resetTransactionPage;
+$('transaction-previous').onclick=()=>{transactionPage--;render();};
+$('transaction-next').onclick=()=>{transactionPage++;render();};
 render();
 
 /* Dashboard navigation */

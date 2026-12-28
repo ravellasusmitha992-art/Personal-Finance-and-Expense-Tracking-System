@@ -53,7 +53,15 @@ const FinanceUtils = (() => {
       (row.note+' '+row.group).toLocaleLowerCase().includes(term)).sort(Object.hasOwn(compare,sort)?compare[sort]:compare['date-desc']);
   }
 
+  function paginate(items,page=1,size=25){
+    const pageSize=Number.isSafeInteger(size)&&size>0&&size<=100?size:25;
+    const total=items.length,pages=Math.max(1,Math.ceil(total/pageSize));
+    const current=Math.min(pages,Math.max(1,Number.isSafeInteger(page)?page:1));
+    const start=(current-1)*pageSize;
+    return {items:items.slice(start,start+pageSize),page:current,pages,total,start:total?start+1:0,end:Math.min(start+pageSize,total)};
+  }
+
   // Public API
-  return {filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
