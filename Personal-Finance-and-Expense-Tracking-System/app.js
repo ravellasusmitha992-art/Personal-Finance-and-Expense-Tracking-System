@@ -36,10 +36,14 @@ try {
   personal=saved||personal;
 } catch {
   writable=false;
-  alert('Browser storage unavailable. Try demo mode or enable local storage.');
+  console.warn('Legacy finance data unavailable or invalid. Account data will be checked on login.');
 }
 let data=personal, editing=null, visible=[];
 function save(next, alertMonths=[]){
+  if(!isFinanceData(next)){
+    alert('Unable to save invalid finance data. Check the values.');
+    return false;
+  }
   const isPersonalData=data===personal;
   if(isPersonalData){
     try {
