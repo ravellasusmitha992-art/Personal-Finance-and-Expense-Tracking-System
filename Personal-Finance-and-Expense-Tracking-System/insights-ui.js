@@ -70,3 +70,12 @@ function renderSpendingInsights(){
   section.append(controls,source,cards,grid);
   return section;
 }
+
+insightPanels.push(rows=>{
+  const days=SpendingInsights.dailyExpenses(rows);
+  const max=days.reduce((best,day)=>!best||day.total>best.total?day:best,null);
+  return {id:'insight-daily-expenses',title:'Daily expense activity',
+    detail:max?'Recorded spending on '+days.length+' days. Highest day: '+max.date+' ('+money(max.total)+').':'No expenses recorded.',
+    columns:['Date','Transactions','Expenses'],
+    rows:days.map(day=>[day.date,day.count,money(day.total)])};
+});

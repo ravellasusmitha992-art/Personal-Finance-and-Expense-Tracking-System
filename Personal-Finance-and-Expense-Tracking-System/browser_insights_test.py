@@ -24,6 +24,8 @@ with sync_playwright() as playwright:
     page.wait_for_selector('#insight-count')
     assert page.inner_text('#insight-count') == '5'
     assert '55,000' in page.inner_text('#insight-income')
+    assert page.locator('#insight-daily-expenses tbody tr').count() == 4
+    assert '12,500' in page.inner_text('#insight-daily-expenses')
     # Panel checks
     page.click('#demo')
     assert page.inner_text('#insight-count') == '0'
