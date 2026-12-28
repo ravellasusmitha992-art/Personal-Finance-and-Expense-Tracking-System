@@ -8,7 +8,7 @@ function insightTable(model){
   section.append(node('h2',model.title));
   if(model.detail) section.append(node('p',model.detail,'insight-detail'));
   if(!model.rows.length){
-    section.append(node('p','No matching transactions this month.','empty'));
+    section.append(node('p',model.emptyMessage||'No matching transactions this month.','empty'));
     return section;
   }
   const wrap=node('div','','insight-table-wrap');
@@ -133,7 +133,7 @@ insightPanels.push(rows=>{
 
 insightPanels.push((rows,month,finance)=>{
   const usage=SpendingInsights.categoryBudgetUsage(rows,finance.categoryLimits?.[month]);
-  return {id:'insight-category-budget',title:'Category budget usage',
+  return {id:'insight-category-budget',title:'Category budget usage',emptyMessage:'No category budgets to compare.',
     detail:usage.length?'Recorded spending compared with the configured category limits.':'No category limits set for this month. Set them on the Notifications page.',
     columns:['Category','Budget','Spent','Remaining','Used'],
     rows:usage.map(item=>[item.category,money(item.limit),money(item.spent),money(item.remaining),(item.ratio*100).toFixed(1)+'%'])};
