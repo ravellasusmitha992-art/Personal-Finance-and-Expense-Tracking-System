@@ -155,7 +155,21 @@ const FinanceUtils = (() => {
     });
   }
 
+  function planTransactionImport(existing,incoming,skipExact=true){
+    const identity=row=>JSON.stringify([row.date,row.note,row.group,row.type,row.value]);
+    const known=new Set(existing.map(identity));
+    const added=[];
+    let skipped=0;
+    for(const row of incoming){
+      const fingerprint=identity(row);
+      if(skipExact&&known.has(fingerprint)){skipped++;continue;}
+      added.push({date:row.date,note:row.note,group:row.group,type:row.type,value:row.value});
+      known.add(fingerprint);
+    }
+    return {added,skipped,rows:[...added,...existing],months:[...new Set(added.map(row=>row.date.slice(0,7)))]};
+  }
+
   // Public API
-  return {parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
