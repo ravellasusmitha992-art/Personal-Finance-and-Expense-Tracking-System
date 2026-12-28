@@ -119,3 +119,11 @@ insightPanels.push(rows=>{
   return {id:'insight-income-sources',title:'Income sources',detail:'Income share by category; based only on recorded amounts.',
     columns:['Category','Count','Share','Income'],rows:sources.map(source=>[source.category,source.count,(source.share*100).toFixed(1)+'%',money(source.total)])};
 });
+
+insightPanels.push(rows=>{
+  const timeline=SpendingInsights.cashFlowTimeline(rows);
+  return {id:'insight-cash-flow',title:'Monthly cash flow timeline',
+    detail:'Cumulative income less expenses from the month’s recorded entries, starting at zero; not a bank balance.',
+    columns:['Date','Income','Expenses','Net','Cumulative'],
+    rows:timeline.map(day=>[day.date,money(day.income),money(day.expenses),money(day.net),money(day.cumulative)])};
+});
