@@ -66,6 +66,9 @@ function renderSpendingInsights(){
   const source=node('p',data===personal?'Based on this account’s recorded transactions.':'Demo transactions only.','insight-detail');
   const grid=node('div','','insights-grid');
   const models=insightPanels.map(factory=>factory(rows,insightMonth));
+  const exportButton=node('button','Export insights CSV','primary');exportButton.type='button';exportButton.id='insights-export';
+  exportButton.onclick=()=>downloadCSV(SpendingInsights.insightExportRows(insightMonth,activity,models),'spending-insights-'+insightMonth+'.csv');
+  controls.append(exportButton);
   models.forEach(model=>grid.append(insightTable(model)));
   section.append(controls,source,cards,grid);
   return section;

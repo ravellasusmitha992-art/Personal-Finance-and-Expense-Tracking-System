@@ -39,6 +39,11 @@ with sync_playwright() as playwright:
     assert '100.0%' in page.inner_text('#insight-income-sources')
     assert page.locator('#insight-cash-flow tbody tr').count() == 5
     assert '35,800' in page.locator('#insight-cash-flow tbody tr').last.inner_text()
+    with page.expect_download() as event:
+        page.click('#insights-export')
+    csv = Path(event.value.path()).read_text(encoding='utf-8-sig')
+    assert 'Spending Insights' in csv and 'Monthly cash flow timeline' in csv
+    assert 'Category concentration' in csv
     # Panel checks
     page.click('#demo')
     assert page.inner_text('#insight-count') == '0'

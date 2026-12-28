@@ -110,7 +110,19 @@ const SpendingInsights=(()=>{
     });
   }
 
+  function insightExportRows(month,activity,models){
+    const rows=[['Spending Insights'],['Month',month],['Recorded income (paise)',activity.income],['Recorded expenses (paise)',activity.expenses],
+      ['Net cash flow (paise)',activity.net],['Transaction count',activity.transactions]];
+    for(const model of models){
+      rows.push([], [model.title]);
+      if(model.detail) rows.push([model.detail]);
+      rows.push([...model.columns]);
+      for(const row of model.rows) rows.push([...row]);
+    }
+    return rows;
+  }
+
   // Public API
-  return {cashFlowTimeline, incomeSources, expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
+  return {insightExportRows, cashFlowTimeline, incomeSources, expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
