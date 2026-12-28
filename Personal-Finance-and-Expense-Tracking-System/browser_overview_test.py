@@ -50,6 +50,19 @@ with sync_playwright() as playwright:
     assert page.locator('#month').input_value() == date.today().isoformat()[:7]
     page.click('#demo')
     assert 'Groceries' not in page.inner_text('#list')
+    month=page.locator('#month').input_value()
+    csv_text='Date,Description,Category,Type,Amount (INR)\n'+month+'-01,Imported lunch,Food,Expense,125.50\n'
+    page.click('#import-preview')
+    page.locator('#csv-import-file').set_input_files({'name':'transactions.csv','mimeType':'text/csv','buffer':csv_text.encode()})
+    page.wait_for_function("!document.getElementById('csv-import-confirm').disabled")
+    page.once('dialog',lambda dialog:dialog.accept())
+    page.click('#csv-import-confirm')
+    assert 'Imported lunch' in page.inner_text('#list')
+    page.click('#import-preview')
+    page.locator('#csv-import-file').set_input_files({'name':'transactions.csv','mimeType':'text/csv','buffer':csv_text.encode()})
+    page.wait_for_function("document.getElementById('csv-import-status').textContent.includes('1 skipped')")
+    assert page.locator('#csv-import-confirm').is_disabled()
+    page.click('#csv-import-dialog button[aria-label=Close]')
     assert not errors, errors
     browser.close()
 print('overview passed')
