@@ -44,6 +44,7 @@ with sync_playwright() as playwright:
     csv = Path(event.value.path()).read_text(encoding='utf-8-sig')
     assert 'Spending Insights' in csv and 'Monthly cash flow timeline' in csv
     assert 'Category concentration' in csv
+    assert 'No category budgets to compare' in page.inner_text('#insight-category-budget')
     # Panel checks
     page.click('#demo')
     assert page.inner_text('#insight-count') == '0'

@@ -122,7 +122,19 @@ const SpendingInsights=(()=>{
     return rows;
   }
 
+  function categoryBudgetUsage(rows,limits={}){
+    const expenses=new Map();
+    for(const row of rows){
+      if(row.type==='Expense') expenses.set(row.group,(expenses.get(row.group)||0)+row.value);
+    }
+    return Object.entries(limits).filter(([,limit])=>Number.isSafeInteger(limit)&&limit>0)
+      .map(([category,limit])=>{
+        const spent=expenses.get(category)||0;
+        return {category,limit,spent,remaining:limit-spent,ratio:spent/limit};
+      }).sort((a,b)=>b.ratio-a.ratio||a.category.localeCompare(b.category));
+  }
+
   // Public API
-  return {insightExportRows, cashFlowTimeline, incomeSources, expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
+  return {categoryBudgetUsage, insightExportRows, cashFlowTimeline, incomeSources, expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
