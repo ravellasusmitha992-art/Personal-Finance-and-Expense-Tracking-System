@@ -125,6 +125,7 @@ function render(){
   $('filtered-net').className=filteredTotals.net<0?'red':'';
   $('list').replaceChildren();
   $('csv').disabled=!visible.length;
+  $('import-preview').disabled=data!==personal||!activeFinanceEmail||!writable;
   $('csv').setAttribute('aria-label','Export CSV ('+filteredTotals.count+' matching transactions)');
   if(!visible.length) $('list').append(node('p',rows.length?'No matching transactions.':'Add a transaction or try the demo.','empty'));
   const page=FinanceUtils.paginate(visible,transactionPage);
@@ -305,6 +306,50 @@ $('csv').onclick=()=>{
   const table=[['Date','Description','Category','Type','Amount (INR)'],
     ...visible.map(r=>[r.date,r.note,r.group,r.type,(r.value/100).toFixed(2)])];
   downloadCSV(table,'transactions-'+$('month').value+'.csv');
+};
+
+let csvPreviewVersion=0;
+let csvPreview=null;
+function clearCsvPreview(){
+  csvPreviewVersion++;
+  csvPreview=null;
+  $('csv-import-file').value='';
+  $('csv-import-status').textContent='';
+  $('csv-import-rows').replaceChildren();
+}
+function csvAccountAvailable(){
+  const user=checkSession();
+  return Boolean(user&&user.email===activeFinanceEmail&&data===personal&&writable);
+}
+$('import-preview').onclick=()=>{
+  if(!csvAccountAvailable()) return;
+  clearCsvPreview();
+  $('csv-import-dialog').showModal();
+};
+$('csv-import-dialog').addEventListener('close',clearCsvPreview);
+$('csv-import-file').onchange=async()=>{
+  const version=++csvPreviewVersion;
+  const account=activeFinanceEmail;
+  csvPreview=null;
+  $('csv-import-rows').replaceChildren();
+  const file=$('csv-import-file').files[0];
+  if(!file){$('csv-import-status').textContent='Choose a CSV file.';return;}
+  $('csv-import-status').textContent='Checking CSV…';
+  try{
+    if(file.size>1000000) throw Error('CSV must be smaller than 1 MB.');
+    const content=await file.text();
+    if(version!==csvPreviewVersion||!$('csv-import-dialog').open||account!==activeFinanceEmail||!csvAccountAvailable()) return;
+    const rows=FinanceUtils.parseTransactionCsv(content,groups);
+    csvPreview={account,rows};
+    $('csv-import-status').textContent=rows.length+' valid transactions. Showing the first '+Math.min(10,rows.length)+'.';
+    const preview=node('ol','');
+    for(const record of rows.slice(0,10)){
+      preview.append(node('li',record.date+' · '+record.note+' · '+record.type+' · '+money(record.value)));
+    }
+    $('csv-import-rows').append(preview);
+  }catch(error){
+    if(version===csvPreviewVersion&&$('csv-import-dialog').open) $('csv-import-status').textContent=error.message;
+  }
 };
 function selectOverviewMonth(month){
   if(!FinanceUtils.isMonth(month)) return;
@@ -3092,6 +3137,7 @@ function checkSession() {
 }
 
 function showAuth(panel, message = '', success = false) {
+  if($('csv-import-dialog').open) $('csv-import-dialog').close();
   $('app-shell').hidden = true;
   $('auth-view').hidden = false;
   $('login-panel').hidden = panel !== 'login';

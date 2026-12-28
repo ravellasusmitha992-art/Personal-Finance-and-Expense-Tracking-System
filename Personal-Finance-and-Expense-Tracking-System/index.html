@@ -92,7 +92,7 @@
 <section><nav><h2>Monthly budget</h2><button id="limit">Set budget</button></nav><h2 id="available"></h2><progress id="meter" value="0"></progress><span id="usage"></span><div id="budget-alerts-overview" class="budget-alert-list" role="status" aria-live="polite"></div></section>
 </div>
 <div class="grid bottom">
-<section><nav><h2>Transactions</h2><button id="csv" title="Export every matching transaction, not only this page">↓ Export CSV</button></nav>
+<section><nav><h2>Transactions</h2><div class="transaction-file-actions"><button id="import-preview" type="button">Preview CSV</button><button id="csv" title="Export every matching transaction, not only this page">↓ Export CSV</button></div></nav>
 <nav><input type="search" placeholder="Search transactions" id="query" aria-label="Search"><select id="filter" aria-label="Filter type"><option>All types</option><option>Income</option><option>Expense</option></select></nav>
 <div class="transaction-controls">
 <label>Category <select id="transaction-category"><option>All categories</option></select></label>
@@ -122,6 +122,14 @@
 </div>
 </div>
 
+<dialog id="csv-import-dialog" aria-labelledby="csv-import-heading">
+<nav><h2 id="csv-import-heading">Preview transaction CSV</h2><button type="button" data-close-dialog="csv-import-dialog" aria-label="Close">×</button></nav>
+<p>Choose a CSV with Date, Description, Category, Type and Amount (INR) columns. Files must be under 1 MB and contain at most 5,000 transactions.</p>
+<label>CSV file<input id="csv-import-file" type="file" accept=".csv,text/csv"></label>
+<p id="csv-import-status" role="status" aria-live="polite"></p>
+<div id="csv-import-rows"></div>
+<p>Preview only. No transactions are saved in this step.</p>
+</dialog>
 <dialog id="editor" aria-labelledby="heading"><form id="entry">
 <nav><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">×</button></nav>
 <label>Type<select id="kind"><option>Expense</option><option>Income</option></select></label>
