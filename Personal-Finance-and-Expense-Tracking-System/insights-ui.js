@@ -79,3 +79,10 @@ insightPanels.push(rows=>{
     columns:['Date','Transactions','Expenses'],
     rows:days.map(day=>[day.date,day.count,money(day.total)])};
 });
+
+insightPanels.push(rows=>{
+  const days=SpendingInsights.weekdayExpenses(rows);
+  return {id:'insight-weekdays',title:'Spending by weekday',
+    detail:'Recorded amounts grouped by calendar weekday; not normalized by number of weekdays.',
+    columns:['Weekday','Transactions','Expenses'],rows:days.map(day=>[day.name,day.count,money(day.total)])};
+});

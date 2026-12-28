@@ -23,7 +23,18 @@ const SpendingInsights=(()=>{
     return [...days.values()].sort((a,b)=>a.date.localeCompare(b.date));
   }
 
+  function weekdayExpenses(rows){
+    const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(name=>({name,total:0,count:0}));
+    for(const row of rows){
+      if(row.type!=='Expense') continue;
+      const [year,month,day]=row.date.split('-').map(Number);
+      const index=(new Date(Date.UTC(year,month-1,day)).getUTCDay()+6)%7;
+      days[index].total+=row.value;days[index].count++;
+    }
+    return days;
+  }
+
   // Public API
-  return {dailyExpenses, monthRows, monthlyActivity, };
+  return {weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
