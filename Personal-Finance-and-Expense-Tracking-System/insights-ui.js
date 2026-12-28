@@ -106,3 +106,10 @@ insightPanels.push(rows=>{
     columns:['Category','Expense count','Share','Total'],
     rows:categories.map(group=>[group.category,group.count,(group.share*100).toFixed(1)+'%',money(group.total)])};
 });
+
+insightPanels.push(rows=>{
+  const groups=SpendingInsights.expenseOrigins(rows);
+  return {id:'insight-origins',title:'Scheduled vs other expenses',
+    detail:'Scheduled occurrences are entries created by the recurring-transactions system; other entries are not assumed to be discretionary.',
+    columns:['Origin','Count','Total'],rows:groups.map(group=>[group.label,group.count,money(group.total)])};
+});
