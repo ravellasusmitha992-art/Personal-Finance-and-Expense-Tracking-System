@@ -98,6 +98,12 @@
 <label>Category <select id="transaction-category"><option>All categories</option></select></label>
 <label>Sort <select id="transaction-sort"><option value="date-desc">Newest first</option><option value="date-asc">Oldest first</option><option value="amount-desc">Highest amount</option><option value="amount-asc">Lowest amount</option></select></label>
 </div>
+<div class="transaction-controls amount-controls">
+<label>Minimum (₹)<input id="transaction-min" type="number" min="0" max="999999999" step="0.01" placeholder="No minimum" aria-describedby="amount-filter-error"></label>
+<label>Maximum (₹)<input id="transaction-max" type="number" min="0" max="999999999" step="0.01" placeholder="No maximum" aria-describedby="amount-filter-error"></label>
+<button id="clear-filters" type="button">Clear filters</button>
+<p id="amount-filter-error" class="form-message" role="status" hidden></p>
+</div>
 <div class="filtered-totals" role="group" aria-label="Matching transaction totals" aria-live="polite">
 <div><span>Matching income</span><b id="filtered-income">—</b></div>
 <div><span>Matching expenses</span><b id="filtered-expenses">—</b></div>

@@ -110,7 +110,12 @@ function render(){
   });
   $('ring').style.background=spent?'conic-gradient('+slices.join(',')+')':'';
   $('count').textContent=spent?slices.length+' '+(slices.length===1?'category':'categories'):'No expenses';
-  visible=FinanceUtils.filterTransactions(rows,{
+  const amountRange=FinanceUtils.amountRange($('transaction-min').value,$('transaction-max').value);
+  $('amount-filter-error').textContent=amountRange.error;
+  $('amount-filter-error').hidden=!amountRange.error;
+  $('transaction-min').setAttribute('aria-invalid',String(Boolean(amountRange.error)));
+  $('transaction-max').setAttribute('aria-invalid',String(Boolean(amountRange.error)));
+  visible=FinanceUtils.filterTransactions(FinanceUtils.withinAmount(rows,amountRange),{
     query:$('query').value,type:$('filter').value,category:$('transaction-category').value,sort:$('transaction-sort').value
   });
   const filteredTotals=FinanceUtils.transactionTotals(visible);
@@ -150,6 +155,8 @@ function resetFilters(){
   $('filter').selectedIndex=0;
   $('transaction-category').selectedIndex=0;
   $('transaction-sort').selectedIndex=0;
+  $('transaction-min').value='';
+  $('transaction-max').value='';
   render();
 }
 function financeKeyForUser(user){
@@ -319,6 +326,8 @@ for(const category of [...new Set([...groups.Expense,...groups.Income])].sort())
 function resetTransactionPage(){transactionPage=1;render();}
 $('filter').onchange=$('query').oninput=resetTransactionPage;
 $('transaction-category').onchange=$('transaction-sort').onchange=resetTransactionPage;
+$('transaction-min').oninput=$('transaction-max').oninput=resetTransactionPage;
+$('clear-filters').onclick=resetFilters;
 $('transaction-previous').onclick=()=>{transactionPage--;render();};
 $('transaction-next').onclick=()=>{transactionPage++;render();};
 render();
