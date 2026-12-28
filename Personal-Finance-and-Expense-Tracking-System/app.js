@@ -2555,12 +2555,6 @@ function reportChartBar(label, amount, percent, colorClass) {
   return row;
 }
 
-function reportCSVCell(value) {
-  const text = String(value === null || value === undefined ? '' : value);
-  const safe = /^[=+@-]/.test(text) ? "'" + text : text;
-  return '"' + safe.replaceAll('"', '""') + '"';
-}
-
 function renderReportsDashboard(user) {
   const section = node('section', '', 'reports-dashboard');
   section.id = 'dashboard-placeholder';
@@ -2870,16 +2864,12 @@ function renderReportsDashboard(user) {
         row.date, row.note, row.group, row.type, (row.value / 100).toFixed(2)
       ])
     ];
-    const csv = rows.map(row => row.map(reportCSVCell).join(',')).join('\r\n');
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob(['\ufeff', csv], {type: 'text/csv;charset=utf-8'}));
-    link.download = reportState.period === 'Monthly'
+    const filename = reportState.period === 'Monthly'
       ? 'finance-report-' + range.start.slice(0, 7) + '.csv'
       : reportState.period === 'Yearly'
         ? 'finance-report-' + reportState.year + '.csv'
         : 'finance-report-' + range.start + '-to-' + range.end + '.csv';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    downloadCSV(rows,filename);
   });
 
   section.append(titleRow, controls, error, summary, chartGrid, detailsPanel);
