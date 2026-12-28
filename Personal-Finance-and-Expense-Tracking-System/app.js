@@ -70,8 +70,11 @@ function node(tag,text,cls=''){
   return element;
 }
 function render(){
-  const month=$('month').value || today.slice(0,7);
+  const month=FinanceUtils.isMonth($('month').value)?$('month').value:localIsoDate().slice(0,7);
   $('month').value=month;
+  $('previous-month').disabled=!FinanceUtils.shiftMonth(month,-1);
+  $('next-month').disabled=!FinanceUtils.shiftMonth(month,1);
+  $('current-month').disabled=month===localIsoDate().slice(0,7);
   const rows=data.rows.filter(r=>r.date.startsWith(month));
   const totals={Income:0,Expense:0}, categories={};
   for(const r of rows){
@@ -278,7 +281,16 @@ $('csv').onclick=()=>{
     ...visible.map(r=>[r.date,r.note,r.group,r.type,(r.value/100).toFixed(2)])];
   downloadCSV(table,'transactions-'+$('month').value+'.csv');
 };
+function selectOverviewMonth(month){
+  if(!FinanceUtils.isMonth(month)) return;
+  $('month').value=month;
+  $('month').onchange();
+}
+$('previous-month').onclick=()=>selectOverviewMonth(FinanceUtils.shiftMonth($('month').value,-1));
+$('next-month').onclick=()=>selectOverviewMonth(FinanceUtils.shiftMonth($('month').value,1));
+$('current-month').onclick=()=>selectOverviewMonth(localIsoDate().slice(0,7));
 $('month').onchange=()=>{
+  if(!FinanceUtils.isMonth($('month').value)) $('month').value=localIsoDate().slice(0,7);
   const user=checkSession();
   if(user) syncBudgetAlerts(user,[$('month').value]);
   resetFilters();
