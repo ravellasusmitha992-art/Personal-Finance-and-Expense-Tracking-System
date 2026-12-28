@@ -1467,7 +1467,10 @@ function renderBillsDashboard(user) {
   sort.setAttribute('aria-label', 'Sort bills by due date');
   sort.add(new Option('Earliest due date', 'ascending'));
   sort.add(new Option('Latest due date', 'descending'));
-  filters.append(search, statusFilter, categoryFilter, sort);
+  const clearFilters = node('button', 'Clear filters');
+  clearFilters.type = 'button';
+  clearFilters.id = 'bill-clear-filters';
+  filters.append(search, statusFilter, categoryFilter, sort, clearFilters);
 
   const feedback = node('p', loadError, 'bill-feedback');
   feedback.id = 'bills-feedback';
@@ -1478,16 +1481,13 @@ function renderBillsDashboard(user) {
   list.id = 'bill-list';
 
   function renderList() {
-    const query = search.value.trim().toLowerCase();
-    const selectedStatus = statusFilter.value;
-    const selectedCategory = categoryFilter.value;
-    const direction = sort.value === 'descending' ? -1 : 1;
-    const filtered = bills
-      .filter(bill => bill.name.toLowerCase().includes(query))
-      .filter(bill => selectedStatus === 'All' || billStatus(bill) === selectedStatus)
-      .filter(bill => selectedCategory === 'All' || bill.category === selectedCategory)
-      .sort((a, b) => direction * a.dueDate.localeCompare(b.dueDate) ||
-        a.name.localeCompare(b.name));
+    const filtered = FinanceUtils.filterBills(bills, {
+      query: search.value,
+      status: statusFilter.value,
+      category: categoryFilter.value,
+      sort: sort.value,
+      getStatus: billStatus
+    });
     list.replaceChildren();
     if (!bills.length && !loadError) {
       const empty = node('div', '', 'bill-empty');
@@ -1503,6 +1503,13 @@ function renderBillsDashboard(user) {
 
   section.append(heading, summary, filters, feedback, list);
   addButton.addEventListener('click', () => openBillEditor());
+  clearFilters.addEventListener('click', () => {
+    search.value = '';
+    statusFilter.value = 'All';
+    categoryFilter.value = 'All';
+    sort.value = 'ascending';
+    renderList();
+  });
   [search, statusFilter, categoryFilter, sort].forEach(control => {
     control.addEventListener(control === search ? 'input' : 'change', renderList);
   });

@@ -462,7 +462,28 @@ const FinanceUtils = (() => {
     return next;
   }
 
+  function filterBills(bills,{query='',status='All',category='All',sort='ascending',getStatus}={}){
+    if(!Array.isArray(bills)) return [];
+    const term=String(query||'').trim().toLowerCase();
+    const direction=sort==='descending'?-1:1;
+    const statusOf=bill=>typeof getStatus==='function'?getStatus(bill):bill.status;
+    return bills.filter(bill=>{
+      if(!bill||typeof bill!=='object') return false;
+      const name=typeof bill.name==='string'?bill.name:'';
+      if(!name.toLowerCase().includes(term)) return false;
+      if(status!=='All'&&statusOf(bill)!==status) return false;
+      const billCategory=typeof bill.category==='string'?bill.category:'';
+      return category==='All'||billCategory===category;
+    }).sort((a,b)=>{
+      const aDate=typeof a.dueDate==='string'?a.dueDate:'';
+      const bDate=typeof b.dueDate==='string'?b.dueDate:'';
+      const aName=typeof a.name==='string'?a.name:'';
+      const bName=typeof b.name==='string'?b.name:'';
+      return direction*aDate.localeCompare(bDate)||aName.localeCompare(bName);
+    });
+  }
+
   // Public API
-  return {applyGoalCompletionDate, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {filterBills, applyGoalCompletionDate, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
