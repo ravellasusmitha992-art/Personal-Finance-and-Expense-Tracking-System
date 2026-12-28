@@ -45,6 +45,8 @@ with sync_playwright() as playwright:
     assert 'Spending Insights' in csv and 'Monthly cash flow timeline' in csv
     assert 'Category concentration' in csv
     assert 'No category budgets to compare' in page.inner_text('#insight-category-budget')
+    assert page.locator('#insight-period-comparison tbody tr').count() == 4
+    assert '55,000' in page.inner_text('#insight-period-comparison')
     # Panel checks
     page.click('#demo')
     assert page.inner_text('#insight-count') == '0'

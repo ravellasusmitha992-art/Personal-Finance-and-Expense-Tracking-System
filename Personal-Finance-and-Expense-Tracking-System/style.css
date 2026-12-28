@@ -795,3 +795,7 @@ table{color:var(--text-primary)}
 .amount-controls button{margin-bottom:0}
 .amount-controls .form-message{flex-basis:100%;margin:0}
 @media(max-width:480px){.amount-controls button{width:100%}}
+
+#insight-period-comparison th:first-child{min-width:105px}
+#insight-period-comparison td{white-space:nowrap}
+#insight-category-budget td{white-space:nowrap}

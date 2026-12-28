@@ -134,7 +134,15 @@ const SpendingInsights=(()=>{
       }).sort((a,b)=>b.ratio-a.ratio||a.category.localeCompare(b.category));
   }
 
+  function compareMonthActivity(current,previous){
+    const now=monthlyActivity(current),before=monthlyActivity(previous);
+    return ['income','expenses','net','transactions'].map(metric=>({
+      metric,current:now[metric],previous:before[metric],difference:now[metric]-before[metric],
+      percentage:before[metric]>0?(now[metric]-before[metric])/before[metric]*100:null
+    }));
+  }
+
   // Public API
-  return {categoryBudgetUsage, insightExportRows, cashFlowTimeline, incomeSources, expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
+  return {compareMonthActivity, categoryBudgetUsage, insightExportRows, cashFlowTimeline, incomeSources, expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
