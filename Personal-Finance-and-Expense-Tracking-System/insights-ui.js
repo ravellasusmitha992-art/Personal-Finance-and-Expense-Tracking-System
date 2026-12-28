@@ -65,7 +65,7 @@ function renderSpendingInsights(){
   }
   const source=node('p',data===personal?'Based on this account’s recorded transactions.':'Demo transactions only.','insight-detail');
   const grid=node('div','','insights-grid');
-  const models=insightPanels.map(factory=>factory(rows,insightMonth));
+  const models=insightPanels.map(factory=>factory(rows,insightMonth,data));
   const exportButton=node('button','Export insights CSV','primary');exportButton.type='button';exportButton.id='insights-export';
   exportButton.onclick=()=>downloadCSV(SpendingInsights.insightExportRows(insightMonth,activity,models),'spending-insights-'+insightMonth+'.csv');
   controls.append(exportButton);
@@ -129,4 +129,12 @@ insightPanels.push(rows=>{
     detail:'Cumulative income less expenses from the month’s recorded entries, starting at zero; not a bank balance.',
     columns:['Date','Income','Expenses','Net','Cumulative'],
     rows:timeline.map(day=>[day.date,money(day.income),money(day.expenses),money(day.net),money(day.cumulative)])};
+});
+
+insightPanels.push((rows,month,finance)=>{
+  const usage=SpendingInsights.categoryBudgetUsage(rows,finance.categoryLimits?.[month]);
+  return {id:'insight-category-budget',title:'Category budget usage',
+    detail:usage.length?'Recorded spending compared with the configured category limits.':'No category limits set for this month. Set them on the Notifications page.',
+    columns:['Category','Budget','Spent','Remaining','Used'],
+    rows:usage.map(item=>[item.category,money(item.limit),money(item.spent),money(item.remaining),(item.ratio*100).toFixed(1)+'%'])};
 });
