@@ -61,7 +61,16 @@ const FinanceUtils = (() => {
     return {items:items.slice(start,start+pageSize),page:current,pages,total,start:total?start+1:0,end:Math.min(start+pageSize,total)};
   }
 
+  function transactionTotals(rows){
+    let income=0,expenses=0;
+    for(const row of rows){
+      if(row.type==='Income') income+=row.value;
+      else if(row.type==='Expense') expenses+=row.value;
+    }
+    return {income,expenses,net:income-expenses,count:rows.length};
+  }
+
   // Public API
-  return {paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
