@@ -767,3 +767,7 @@ table{color:var(--text-primary)}
 .month-navigation input{min-width:125px}
 .month-navigation button{padding:9px 12px}
 @media(max-width:480px){.month-navigation{width:100%}.month-navigation input{flex:1}}
+
+#list .row{display:grid;grid-template-columns:minmax(100px,1fr) auto auto auto;align-items:center;gap:8px}
+#list .row button{padding:8px 12px}
+@media(max-width:660px){#list .row{grid-template-columns:minmax(0,1fr) auto}#list .row button{justify-self:stretch}}

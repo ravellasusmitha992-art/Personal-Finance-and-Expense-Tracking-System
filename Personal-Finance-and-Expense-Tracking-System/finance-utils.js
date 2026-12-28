@@ -79,7 +79,12 @@ const FinanceUtils = (() => {
     return String(nextYear).padStart(4,'0')+'-'+String(nextMonth).padStart(2,'0');
   }
 
+  function transactionDraft(row,date){
+    if(!isDate(date)) throw new RangeError('Invalid draft date');
+    return {note:row.note,value:row.value,type:row.type,group:row.group,date};
+  }
+
   // Public API
-  return {shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
