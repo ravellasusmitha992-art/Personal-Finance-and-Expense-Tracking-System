@@ -234,7 +234,12 @@ $('limit').onclick=()=>{
 };
 $('plan').onsubmit=e=>{
   e.preventDefault();
-  if(save({...data,limits:{...data.limits,[$('month').value]:paise($('cap'))}},
+  const value=FinanceUtils.parsePaise($('cap').value,true);
+  if(value===null || !FinanceUtils.isMonth($('month').value)){
+    alert('Enter a valid budget amount and month.');
+    return;
+  }
+  if(save({...data,limits:{...data.limits,[$('month').value]:value}},
     [$('month').value])){
     $('planner').close();
     render();
