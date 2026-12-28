@@ -13,7 +13,17 @@ const SpendingInsights=(()=>{
     return {...result,net:result.income-result.expenses};
   }
 
+  function dailyExpenses(rows){
+    const days=new Map();
+    for(const row of rows){
+      if(row.type!=='Expense') continue;
+      const day=days.get(row.date)||{date:row.date,total:0,count:0};
+      day.total+=row.value;day.count++;days.set(row.date,day);
+    }
+    return [...days.values()].sort((a,b)=>a.date.localeCompare(b.date));
+  }
+
   // Public API
-  return {monthRows, monthlyActivity, };
+  return {dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
