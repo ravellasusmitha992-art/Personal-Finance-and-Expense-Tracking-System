@@ -92,7 +92,12 @@
 <label>Category <select id="transaction-category"><option>All categories</option></select></label>
 <label>Sort <select id="transaction-sort"><option value="date-desc">Newest first</option><option value="date-asc">Oldest first</option><option value="amount-desc">Highest amount</option><option value="amount-asc">Lowest amount</option></select></label>
 </div>
-<div id="list"></div></section>
+<div id="list"></div>
+<nav class="transaction-pagination" aria-label="Transaction pages">
+<button id="transaction-previous" type="button">Previous</button>
+<span id="transaction-page" role="status" aria-live="polite"></span>
+<button id="transaction-next" type="button">Next</button>
+</nav></section>
 <section><h2>Spending by category</h2><div id="ring"><b id="count"></b></div><div id="legend"></div></section>
 </div>
 <footer>Personal Finance and Expense Tracking System · Saved in this browser</footer>
