@@ -447,7 +447,22 @@ const FinanceUtils = (() => {
     }).sort((a,b)=>compare(a,b)||a.index-b.index).map(entry=>entry.goal);
   }
 
+  function applyGoalCompletionDate(goal,wasComplete,currentDate){
+    if(!goal||typeof goal!=='object') return goal;
+    const isComplete=Number.isFinite(goal.targetPaise)&&goal.targetPaise>0&&
+      Number.isFinite(goal.savedPaise)&&goal.savedPaise>=goal.targetPaise;
+    if(isComplete){
+      if(isDate(goal.completedDate)) return goal;
+      if(!wasComplete&&isDate(currentDate)) return {...goal,completedDate:currentDate};
+      return goal;
+    }
+    if(!Object.hasOwn(goal,'completedDate')) return goal;
+    const next={...goal};
+    delete next.completedDate;
+    return next;
+  }
+
   // Public API
-  return {sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {applyGoalCompletionDate, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
