@@ -138,3 +138,20 @@ insightPanels.push((rows,month,finance)=>{
     columns:['Category','Budget','Spent','Remaining','Used'],
     rows:usage.map(item=>[item.category,money(item.limit),money(item.spent),money(item.remaining),(item.ratio*100).toFixed(1)+'%'])};
 });
+
+insightPanels.push((rows,month,finance)=>{
+  const previousMonth=FinanceUtils.shiftMonth(month,-1);
+  const labels={income:'Income',expenses:'Expenses',net:'Net cash flow',transactions:'Transactions'};
+  if(!previousMonth) return {id:'insight-period-comparison',title:'Previous month comparison',
+    detail:'No earlier month is available within the supported calendar range.',emptyMessage:'Choose a later month.',columns:[],rows:[]};
+  const previous=SpendingInsights.monthRows(finance.rows,previousMonth);
+  const comparison=SpendingInsights.compareMonthActivity(rows,previous);
+  return {id:'insight-period-comparison',title:'Previous month comparison',
+    detail:'Recorded totals in '+month+' versus '+previousMonth+'. A dash means the previous total was zero or negative.',
+    columns:['Measure',month,previousMonth,'Change','Change %'],
+    rows:comparison.map(item=>[labels[item.metric],
+      item.metric==='transactions'?item.current:money(item.current),
+      item.metric==='transactions'?item.previous:money(item.previous),
+      item.metric==='transactions'?item.difference:money(item.difference),
+      item.percentage===null?'—':item.percentage.toFixed(1)+'%'])};
+});
