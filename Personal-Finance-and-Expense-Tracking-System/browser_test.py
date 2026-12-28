@@ -194,11 +194,14 @@ with sync_playwright() as p:
  t.fill('#goal-name','Travel fund')
  t.fill('#goal-target','2500')
  t.fill('#goal-saved','250')
-
- t.fill('#goal-target','2500')
- t.fill('#goal-saved','250')
+ t.fill('#goal-date','2030-12-25')
+ t.fill('#goal-description','Updated travel plans')
  t.click('#goal-form button.primary')
  assert 'Travel fund' in t.inner_text('#goal-list')
+ t.locator('.goal-card').filter(has_text='Travel fund').get_by_role('button',name='Edit Travel fund').click()
+ assert t.locator('#goal-date').input_value() == '2030-12-25'
+ assert t.locator('#goal-description').input_value() == 'Updated travel plans'
+ t.click('[data-close-dialog="goal-editor"]')
  t.evaluate("window.__originalSavingsSetItem = localStorage.setItem.bind(localStorage); localStorage.setItem = function(key, value) { if (key === 'personal-finance-savings-goals-v1:ada%40example.com') throw new DOMException('Quota exceeded', 'QuotaExceededError'); return window.__originalSavingsSetItem(key, value); };")
  t.locator('.goal-card').filter(has_text='Travel fund').get_by_role('button',name='Edit Travel fund').click()
  t.fill('#goal-name','Failed edit')
