@@ -137,7 +137,25 @@ const FinanceUtils = (() => {
     return rows;
   }
 
+  function parseTransactionCsv(text,categories){
+    const rows=parseCsvRows(text);
+    const expected=['date','description','category','type','amount (inr)'];
+    if(!rows.length||rows[0].length!==expected.length||
+      !rows[0].every((cell,index)=>cell.trim().toLowerCase()===expected[index])){
+      throw Error('Use Date, Description, Category, Type, Amount (INR) as the CSV header.');
+    }
+    if(rows.length===1) throw Error('CSV contains no transactions.');
+    return rows.slice(1).map((cells,index)=>{
+      if(cells.length!==5) throw Error('CSV row '+(index+2)+' must contain five columns.');
+      const [date,note,group,type,amount]=cells.map(cell=>cell.trim());
+      const record={date,note,group,type,value:parsePaise(amount)};
+      const error=validateTransaction(record,categories);
+      if(error||/[\u0000-\u001f\u007f]/.test(note)) throw Error('CSV row '+(index+2)+': '+(error||'Description contains control characters.'));
+      return record;
+    });
+  }
+
   // Public API
-  return {parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
