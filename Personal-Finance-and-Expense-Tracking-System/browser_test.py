@@ -190,10 +190,10 @@ with sync_playwright() as p:
  assert t.locator('.goal-card').filter(has_text='Vacation fund').count() == 2
  t.locator('.goal-card').filter(has_text='Vacation fund').nth(1).get_by_role('button',name='Edit Vacation fund').click()
  assert t.locator('#goal-description').input_value() == 'Summer trip'
- t.fill('#goal-description','Emergency savings')
+ t.fill('#goal-description','')
  t.click('#goal-form button.primary')
  t.locator('.goal-card').filter(has_text='Vacation fund').nth(1).get_by_role('button',name='Edit Vacation fund').click()
- assert t.locator('#goal-description').input_value() == 'Emergency savings'
+ assert t.locator('#goal-description').input_value() == ''
  t.click('[data-close-dialog="goal-editor"]')
  t.locator('.goal-card').filter(has_text='Vacation fund').nth(1).get_by_role('button',name='Edit Vacation fund').click()
 
