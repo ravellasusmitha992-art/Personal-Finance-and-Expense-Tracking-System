@@ -41,7 +41,19 @@ const FinanceUtils = (() => {
       isMonth(month)&&isRecord(entries)&&Object.entries(entries).every(([category,amount])=>categories.Expense.includes(category)&&budget(amount)));
   }
 
+  function filterTransactions(rows,{query='',type='All types',category='All categories',sort='date-desc'}={}){
+    const term=query.trim().toLocaleLowerCase();
+    const compare={
+      'date-desc':(a,b)=>b.date.localeCompare(a.date),
+      'date-asc':(a,b)=>a.date.localeCompare(b.date),
+      'amount-desc':(a,b)=>b.value-a.value||b.date.localeCompare(a.date),
+      'amount-asc':(a,b)=>a.value-b.value||b.date.localeCompare(a.date)
+    };
+    return rows.filter(row=>(type==='All types'||row.type===type)&&(category==='All categories'||row.group===category)&&
+      (row.note+' '+row.group).toLocaleLowerCase().includes(term)).sort(Object.hasOwn(compare,sort)?compare[sort]:compare['date-desc']);
+  }
+
   // Public API
-  return {validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
