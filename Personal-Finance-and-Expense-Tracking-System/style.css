@@ -789,3 +789,9 @@ table{color:var(--text-primary)}
 .insight-panel thead th:not(:first-child){text-align:right}
 @media(max-width:950px){.insights-grid{grid-template-columns:1fr}.insights-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.insights-dashboard{padding:12px}.insight-panel{padding:12px}.insights-metrics{grid-template-columns:1fr}}
+
+.amount-controls{align-items:flex-end}
+.amount-controls input{width:100%;margin-top:4px}
+.amount-controls button{margin-bottom:0}
+.amount-controls .form-message{flex-basis:100%;margin:0}
+@media(max-width:480px){.amount-controls button{width:100%}}
