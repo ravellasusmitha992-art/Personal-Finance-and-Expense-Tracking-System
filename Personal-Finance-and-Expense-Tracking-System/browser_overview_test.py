@@ -1,0 +1,46 @@
+from datetime import date
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path=os.environ.get('CHROME_EXECUTABLE'), args=['--no-sandbox'])
+    page = browser.new_page(accept_downloads=True)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(Path('index.html').resolve().as_uri())
+    page.click('a[href="#register"]')
+    page.fill('#register-name', 'Overview User')
+    page.fill('#register-email', 'overview@example.com')
+    page.fill('#register-password', 'overview-pass')
+    page.fill('#register-confirm', 'overview-pass')
+    page.click('#register-form button[type=submit]')
+    page.wait_for_selector('#login-panel:not([hidden])')
+    page.fill('#login-email', 'overview@example.com')
+    page.fill('#login-password', 'overview-pass')
+    page.click('#login-form button[type=submit]')
+    page.wait_for_selector('#app-shell:not([hidden])')
+    page.click('#demo')
+    page.select_option('#transaction-category','Food')
+    assert 'Groceries' in page.inner_text('#list')
+    assert 'Rent' not in page.inner_text('#list')
+    assert '3,650' in page.inner_text('#filtered-expenses')
+    with page.expect_download() as event:
+        page.click('#csv')
+    export = Path(event.value.path()).read_text(encoding='utf-8-sig')
+    assert 'Groceries' in export and 'Rent' not in export
+    page.get_by_role('button',name='Copy transaction Groceries').click()
+    assert page.locator('#heading').inner_text() == 'Duplicate transaction'
+    assert page.locator('#note').input_value() == 'Groceries'
+    assert page.locator('#remove').is_hidden()
+    page.click('#editor button[aria-label=Close]')
+    month = page.locator('#month').input_value()
+    page.click('#previous-month')
+    assert page.locator('#month').input_value() != month
+    page.click('#current-month')
+    assert page.locator('#month').input_value() == date.today().isoformat()[:7]
+    page.click('#demo')
+    assert 'Groceries' not in page.inner_text('#list')
+    assert not errors, errors
+    browser.close()
+print('overview passed')
