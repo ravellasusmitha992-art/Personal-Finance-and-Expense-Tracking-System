@@ -115,7 +115,7 @@
 </div>
 </div>
 
-<dialog id="editor"><form id="entry">
+<dialog id="editor" aria-labelledby="heading"><form id="entry">
 <nav><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">×</button></nav>
 <label>Type<select id="kind"><option>Expense</option><option>Income</option></select></label>
 <label>Description<input id="note" inputmode="text" autocapitalize="sentences" spellcheck="true" enterkeyhint="done" required maxlength="80" pattern=".*\S.*" placeholder="e.g. Weekly groceries"></label>
