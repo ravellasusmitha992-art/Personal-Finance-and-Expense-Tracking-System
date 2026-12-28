@@ -99,9 +99,9 @@ function render(){
   });
   $('ring').style.background=spent?'conic-gradient('+slices.join(',')+')':'';
   $('count').textContent=spent?slices.length+' '+(slices.length===1?'category':'categories'):'No expenses';
-  const term=$('query').value.trim().toLowerCase(), type=$('filter').value;
-  visible=rows.filter(r=>(!$('filter').selectedIndex||r.type===type) &&
-      (r.note+' '+r.group).toLowerCase().includes(term)).sort((a,b)=>b.date.localeCompare(a.date));
+  visible=FinanceUtils.filterTransactions(rows,{
+    query:$('query').value,type:$('filter').value,category:$('transaction-category').value,sort:$('transaction-sort').value
+  });
   $('list').replaceChildren();
   $('csv').disabled=!visible.length;
   if(!visible.length) $('list').append(node('p',rows.length?'No matching transactions.':'Add a transaction or try the demo.','empty'));
@@ -117,6 +117,8 @@ function render(){
 function resetFilters(){
   $('query').value='';
   $('filter').selectedIndex=0;
+  $('transaction-category').selectedIndex=0;
+  $('transaction-sort').selectedIndex=0;
   render();
 }
 function financeKeyForUser(user){
@@ -268,7 +270,11 @@ $('month').onchange=()=>{
   if(user) syncBudgetAlerts(user,[$('month').value]);
   resetFilters();
 };
+for(const category of [...new Set([...groups.Expense,...groups.Income])].sort()){
+  $('transaction-category').add(new Option(category,category));
+}
 $('filter').onchange=$('query').oninput=render;
+$('transaction-category').onchange=$('transaction-sort').onchange=render;
 render();
 
 /* Dashboard navigation */

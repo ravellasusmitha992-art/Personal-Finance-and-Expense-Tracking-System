@@ -87,7 +87,11 @@
 </div>
 <div class="grid bottom">
 <section><nav><h2>Transactions</h2><button id="csv">↓ Export CSV</button></nav>
-<nav><input type="search" placeholder="Search description or category" id="query" aria-label="Search"><select id="filter" aria-label="Filter type"><option>All types</option><option>Income</option><option>Expense</option></select></nav>
+<nav><input type="search" placeholder="Search transactions" id="query" aria-label="Search"><select id="filter" aria-label="Filter type"><option>All types</option><option>Income</option><option>Expense</option></select></nav>
+<div class="transaction-controls">
+<label>Category <select id="transaction-category"><option>All categories</option></select></label>
+<label>Sort <select id="transaction-sort"><option value="date-desc">Newest first</option><option value="date-asc">Oldest first</option><option value="amount-desc">Highest amount</option><option value="amount-asc">Lowest amount</option></select></label>
+</div>
 <div id="list"></div></section>
 <section><h2>Spending by category</h2><div id="ring"><b id="count"></b></div><div id="legend"></div></section>
 </div>
