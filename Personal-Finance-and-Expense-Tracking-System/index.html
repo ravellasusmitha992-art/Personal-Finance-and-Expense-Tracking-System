@@ -146,6 +146,8 @@
 <nav><h2>Monthly budget</h2><button type="button" onclick="this.closest('dialog').close()">×</button></nav>
 <label>Spending limit in ₹ (0 clears it)<input id="cap" required type="number" min="0" max="999999999" step=".01"></label>
 <small>Use 0 to clear the selected month’s spending limit.</small>
+<p id="previous-budget-summary" role="status" hidden></p>
+<button id="copy-previous-budget" type="button" hidden>Use previous budget amount</button>
 <button class="primary">Save budget</button></form></dialog>
 
 <dialog id="goal-editor" aria-labelledby="goal-form-heading"><form id="goal-form" novalidate>

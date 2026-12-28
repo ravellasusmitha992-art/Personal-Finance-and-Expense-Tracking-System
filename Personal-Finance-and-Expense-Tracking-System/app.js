@@ -278,9 +278,21 @@ $('remove').onclick=()=>{
     render();
   }
 };
+function offerPreviousBudget(){
+  const offer=FinanceUtils.previousBudgetOffer(data.limits,$('month').value);
+  $('copy-previous-budget').hidden=!offer;
+  $('previous-budget-summary').hidden=!offer;
+  $('previous-budget-summary').textContent=offer?'Previous budget ('+offer.fromMonth+'): '+money(offer.amount):'';
+  return offer;
+}
 $('limit').onclick=()=>{
   $('cap').value=(data.limits[$('month').value]||0)/100;
+  offerPreviousBudget();
   $('planner').showModal();
+};
+$('copy-previous-budget').onclick=()=>{
+  const offer=offerPreviousBudget();
+  if(offer) $('cap').value=(offer.amount/100).toFixed(2);
 };
 $('plan').onsubmit=e=>{
   e.preventDefault();
