@@ -184,6 +184,146 @@ const FinanceUtils = (() => {
       exportedAt,rows,limits,categoryLimits};
   }
 
+  function parseFinanceJson(text,categories){
+    const isRecord=obj=>obj!==null&&typeof obj==='object'&&!Array.isArray(obj);
+    const budget=amount=>Number.isSafeInteger(amount)&&amount>=0&&amount<=99999999900;
+    if(typeof text!=='string'||text.length>5000000) throw Error('JSON backup must be smaller than 5 MB.');
+    const cleaned=text.replace(/^\ufeff/,'');
+    if(!cleaned.trim()) throw Error('JSON backup file is empty.');
+    let parsed;
+    try{
+      parsed=JSON.parse(cleaned);
+    }catch{
+      throw Error('Invalid JSON syntax. Choose a valid JSON backup file.');
+    }
+    if(!isRecord(parsed)) throw Error('Incompatible backup file: expected a JSON object.');
+    for(const field of ['format','version','currency','amountUnit','exportedAt','rows','limits','categoryLimits']){
+      if(!Object.hasOwn(parsed,field)) throw Error('Missing required backup field: '+field+'.');
+    }
+    if(parsed.format!=='personal-finance-transactions-budgets') throw Error('Incompatible backup format. Expected a Personal Finance JSON backup.');
+    if(parsed.version!==1) throw Error('Unsupported backup version. Expected version 1.');
+    if(parsed.currency!=='INR') throw Error('Incompatible backup currency. Expected INR.');
+    if(parsed.amountUnit!=='paise') throw Error('Incompatible backup amount unit. Expected paise.');
+    if(typeof parsed.exportedAt!=='string'||!parsed.exportedAt.trim()) throw Error('Invalid backup metadata: exportedAt must be a non-empty string.');
+    if(!Array.isArray(parsed.rows)) throw Error('Invalid backup structure: rows must be an array.');
+    if(!isRecord(parsed.limits)) throw Error('Invalid backup structure: limits must be an object.');
+    if(!isRecord(parsed.categoryLimits)) throw Error('Invalid backup structure: categoryLimits must be an object.');
+
+    const rows=parsed.rows.map((row,index)=>{
+      if(!isRecord(row)) throw Error('Transaction '+(index+1)+' must be an object.');
+      const error=validateTransaction(row,categories);
+      if(error||/[\u0000-\u001f\u007f]/.test(row.note)){
+        throw Error('Transaction '+(index+1)+': '+(error||'Description contains control characters.'));
+      }
+      const output={date:row.date,note:row.note,group:row.group,type:row.type,value:row.value};
+      for(const name of ['occurrenceId','recurringTransactionId','description']){
+        if(Object.hasOwn(row,name)&&row[name]!==undefined){
+          if(typeof row[name]!=='string') throw Error('Transaction '+(index+1)+': '+name+' must be a string.');
+          output[name]=row[name];
+        }
+      }
+      return output;
+    });
+
+    const limits={};
+    for(const [month,amount] of Object.entries(parsed.limits)){
+      if(!isMonth(month)||!budget(amount)) throw Error('Invalid monthly budget for "'+month+'".');
+      limits[month]=amount;
+    }
+
+    const categoryLimits={};
+    for(const [month,entries] of Object.entries(parsed.categoryLimits)){
+      if(!isMonth(month)||!isRecord(entries)) throw Error('Invalid category budgets for "'+month+'".');
+      const monthEntries={};
+      for(const [category,amount] of Object.entries(entries)){
+        if(!categories.Expense.includes(category)||!budget(amount)){
+          throw Error('Invalid category budget for "'+month+'" / "'+category+'".');
+        }
+        monthEntries[category]=amount;
+      }
+      categoryLimits[month]=monthEntries;
+    }
+
+    const normalized={rows,limits,categoryLimits};
+    if(!validFinanceData(normalized,categories)) throw Error('Backup data failed validation.');
+    return {format:parsed.format,version:parsed.version,currency:parsed.currency,amountUnit:parsed.amountUnit,
+      exportedAt:parsed.exportedAt,rows,limits,categoryLimits};
+  }
+
+  function planFinanceJsonImport(existing,incoming){
+    const identity=row=>JSON.stringify([row.date,row.note,row.group,row.type,row.value]);
+    const knownRows=new Set(existing.rows.map(identity));
+    const knownOccurrences=new Set(existing.rows
+      .map(row=>row.occurrenceId)
+      .filter(id=>typeof id==='string'&&id));
+    const addedRows=[];
+    let skippedRows=0;
+
+    for(const row of incoming.rows){
+      const hasOccurrence=typeof row.occurrenceId==='string'&&row.occurrenceId;
+      const fingerprint=identity(row);
+      if((hasOccurrence&&knownOccurrences.has(row.occurrenceId))||knownRows.has(fingerprint)){
+        skippedRows++;
+        continue;
+      }
+      const copy={date:row.date,note:row.note,group:row.group,type:row.type,value:row.value};
+      for(const name of ['occurrenceId','recurringTransactionId','description']){
+        if(typeof row[name]==='string') copy[name]=row[name];
+      }
+      addedRows.push(copy);
+      if(hasOccurrence) knownOccurrences.add(row.occurrenceId);
+      knownRows.add(fingerprint);
+    }
+
+    const nextLimits=Object.fromEntries(Object.entries(existing.limits||{}));
+    const addedLimits=[];
+    let skippedLimits=0;
+    for(const [month,amount] of Object.entries(incoming.limits||{})){
+      if(amount<=0) continue;
+      if(Object.hasOwn(nextLimits,month)&&nextLimits[month]>0){
+        skippedLimits++;
+        continue;
+      }
+      nextLimits[month]=amount;
+      addedLimits.push({month,amount});
+    }
+
+    const nextCategoryLimits=Object.fromEntries(Object.entries(existing.categoryLimits||{}).map(([month,entries])=>
+      [month,Object.fromEntries(Object.entries(entries))]));
+    const addedCategoryLimits=[];
+    let skippedCategoryLimits=0;
+    for(const [month,entries] of Object.entries(incoming.categoryLimits||{})){
+      for(const [category,amount] of Object.entries(entries)){
+        if(amount<=0) continue;
+        if(nextCategoryLimits[month]&&Object.hasOwn(nextCategoryLimits[month],category)&&nextCategoryLimits[month][category]>0){
+          skippedCategoryLimits++;
+          continue;
+        }
+        if(!nextCategoryLimits[month]) nextCategoryLimits[month]={};
+        nextCategoryLimits[month][category]=amount;
+        addedCategoryLimits.push({month,category,amount});
+      }
+    }
+
+    const months=[...new Set([
+      ...addedRows.map(row=>row.date.slice(0,7)),
+      ...addedLimits.map(item=>item.month),
+      ...addedCategoryLimits.map(item=>item.month)
+    ])];
+    const hasChanges=addedRows.length>0||addedLimits.length>0||addedCategoryLimits.length>0;
+    return {
+      data:{...existing,rows:[...addedRows,...existing.rows],limits:nextLimits,categoryLimits:nextCategoryLimits},
+      addedRows,
+      skippedRows,
+      addedLimits,
+      skippedLimits,
+      addedCategoryLimits,
+      skippedCategoryLimits,
+      months,
+      hasChanges
+    };
+  }
+
   function previousBudgetOffer(limits,month){
     const previousMonth=shiftMonth(month,-1);
     if(!previousMonth||limits[month]>0) return null;
@@ -193,6 +333,6 @@ const FinanceUtils = (() => {
   }
 
   // Public API
-  return {previousBudgetOffer, financeExport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
