@@ -63,6 +63,13 @@ with sync_playwright() as playwright:
     page.wait_for_function("document.getElementById('csv-import-status').textContent.includes('1 skipped')")
     assert page.locator('#csv-import-confirm').is_disabled()
     page.click('#csv-import-dialog button[aria-label=Close]')
+    import json
+    with page.expect_download() as event:
+        page.click('#export-finance-json')
+    backup=json.loads(Path(event.value.path()).read_text(encoding='utf-8'))
+    assert backup['format']=='personal-finance-transactions-budgets'
+    assert any(row['note']=='Imported lunch' for row in backup['rows'])
+    assert 'password' not in backup and 'accounts' not in backup
     assert not errors, errors
     browser.close()
 print('overview passed')
