@@ -31,13 +31,19 @@ let financeStorageKey=key;
 let financeDataError='';
 let writable=true;
 try {
-  personal=JSON.parse(localStorage.getItem(key)) || personal;
+  const saved=JSON.parse(localStorage.getItem(key));
+  if(saved!==null&&!isFinanceData(saved)) throw Error('Invalid legacy data.');
+  personal=saved||personal;
 } catch {
   writable=false;
-  alert('Browser storage unavailable. Try demo mode or enable local storage.');
+  console.warn('Legacy finance data unavailable or invalid. Account data will be checked on login.');
 }
 let data=personal, editing=null, visible=[];
 function save(next, alertMonths=[]){
+  if(!isFinanceData(next)){
+    alert('Unable to save invalid finance data. Check the values.');
+    return false;
+  }
   const isPersonalData=data===personal;
   if(isPersonalData){
     try {
@@ -117,8 +123,7 @@ function financeKeyForUser(user){
   return key+':'+encodeURIComponent(user.email);
 }
 function isFinanceData(value){
-  return value && Array.isArray(value.rows) && value.limits &&
-    typeof value.limits==='object' && !Array.isArray(value.limits);
+  return FinanceUtils.validFinanceData(value,groups);
 }
 function activateFinanceUser(user){
   if(activeFinanceEmail===user.email) return !financeDataError;
