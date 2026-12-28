@@ -1417,10 +1417,16 @@ function renderBillsDashboard(user) {
   const heading = node('div', '', 'bills-heading');
   const title = node('h1', 'Bills & Subscriptions');
   title.tabIndex = -1;
+  const headerActions = node('div', '', 'bill-header-actions');
+  const exportPaymentsButton = node('button', '↓ Export payment history CSV');
+  exportPaymentsButton.type = 'button';
+  exportPaymentsButton.id = 'export-bill-payments-csv';
+  exportPaymentsButton.title = 'Export all recorded bill payments for this account as CSV';
   const addButton = node('button', '+ Add bill', 'primary');
   addButton.type = 'button';
   addButton.id = 'add-bill';
-  heading.append(title, addButton);
+  headerActions.append(exportPaymentsButton, addButton);
+  heading.append(title, headerActions);
 
   let bills = [];
   let loadError = '';
@@ -1429,6 +1435,9 @@ function renderBillsDashboard(user) {
   } catch {
     loadError = 'Unable to read saved bills. The stored bill data may be unavailable or invalid.';
   }
+  const totalPayments = bills.reduce((sum, bill) =>
+    sum + (Array.isArray(bill.payments) ? bill.payments.length : 0), 0);
+  exportPaymentsButton.disabled = Boolean(loadError) || totalPayments === 0;
   const pending = bills.filter(bill => billStatus(bill) !== 'Paid');
   const totalPending = pending.reduce((sum, bill) => sum + bill.amountPaise, 0);
   const currentMonth = today.slice(0, 7);
@@ -1516,6 +1525,27 @@ function renderBillsDashboard(user) {
 
   section.append(heading, summary, filters, feedback, list);
   addButton.addEventListener('click', () => openBillEditor());
+  exportPaymentsButton.addEventListener('click', () => {
+    const activeUser = checkSession();
+    if (!activeUser) {
+      routeApplication();
+      return;
+    }
+    let activeBills;
+    try {
+      activeBills = readBills(activeUser);
+    } catch {
+      setBillsFeedback('Unable to read saved bills. The stored bill data may be unavailable or invalid.');
+      return;
+    }
+    const rows = FinanceUtils.billPaymentsCsvRows(activeBills);
+    if (rows.length <= 1) {
+      setBillsFeedback('No bill payment history to export yet.');
+      return;
+    }
+    setBillsFeedback('');
+    downloadCSV(rows, 'bill-payments-' + localIsoDate() + '.csv');
+  });
   clearFilters.addEventListener('click', () => {
     search.value = '';
     statusFilter.value = 'All';
