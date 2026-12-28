@@ -135,7 +135,7 @@ with sync_playwright() as p:
  t.fill('#goal-target','1200')
  t.fill('#goal-saved','200')
  t.fill('#goal-date','2030-01-15')
- t.fill('#goal-description','Unexpected expenses')
+ t.fill('#goal-description','')
  t.click('#goal-form button.primary')
  assert 'Rainy day fund' in t.inner_text('#goal-list')
  t.evaluate("window.__originalSavingsSetItem = localStorage.setItem.bind(localStorage); localStorage.setItem = function(key, value) { if (key === 'personal-finance-savings-goals-v1:ada%40example.com') throw new DOMException('Quota exceeded', 'QuotaExceededError'); return window.__originalSavingsSetItem(key, value); };")
