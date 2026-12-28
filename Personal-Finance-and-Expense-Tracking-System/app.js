@@ -300,6 +300,20 @@ const maxGoalAmountRupees = 999999999;
 let editingGoalId = null;
 let contributionGoalId = null;
 
+function isValidGoalDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(0);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+}
+
+
 function savingsGoalsKey(user) {
   return savingsGoalsStoragePrefix + encodeURIComponent(user.email);
 }
@@ -319,7 +333,7 @@ function readSavingsGoals(user) {
     goal.savedPaise <= goal.targetPaise &&
     typeof goal.targetDate === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(goal.targetDate) &&
-    !Number.isNaN(Date.parse(goal.targetDate + 'T00:00:00')) &&
+    isValidGoalDate(goal.targetDate) &&
     typeof goal.description === 'string'
   );
   if (!valid) throw new Error('Saved savings goal data is invalid.');
@@ -3297,7 +3311,7 @@ $('goal-form').addEventListener('submit', event => {
     showGoalFormError(form, savedInput, 'Saved amount cannot exceed the target amount.');
     return;
   }
-  if (!targetDate || Number.isNaN(Date.parse(targetDate + 'T00:00:00'))) {
+  if (!isValidGoalDate(targetDate)) {
     showGoalFormError(form, dateInput, 'Choose a valid target completion date.');
     return;
   }
