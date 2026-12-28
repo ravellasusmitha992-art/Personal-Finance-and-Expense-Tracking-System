@@ -216,7 +216,7 @@ $('demo').onclick=()=>{
   $('demo').textContent=data===personal?'Try demo':'Exit demo';
   document.querySelector('footer').textContent=data===personal?'Personal Finance and Expense Tracking System · Saved in this browser':'Demo mode · Changes disappear when you exit';
   resetFilters();
-  if(['#recurring','#notifications'].includes(window.location.hash)) {
+  if(['#recurring','#notifications','#insights'].includes(window.location.hash)) {
     showDashboard(window.location.hash);
   }
 };
@@ -348,6 +348,11 @@ const dashboardPages = {
     title: 'Reports & Analytics',
     description: 'Review financial activity across selected dates.',
     icon: '▤'
+  },
+  '#insights': {
+    title: 'Spending Insights',
+    description: 'Explore transaction patterns in a selected month.',
+    icon: '◉'
   },
   '#recurring': {
     title: 'Recurring Transactions',
@@ -3013,6 +3018,8 @@ function showDashboard(target) {
     dashboardMain.append(renderFinancialHealthDashboard(user));
   } else if (target === '#reports') {
     dashboardMain.append(renderReportsDashboard(user));
+  } else if (target === '#insights') {
+    dashboardMain.append(renderSpendingInsights());
   } else if (target === '#recurring') {
     dashboardMain.append(renderRecurringDashboard(user));
   } else if (target === '#notifications') {
