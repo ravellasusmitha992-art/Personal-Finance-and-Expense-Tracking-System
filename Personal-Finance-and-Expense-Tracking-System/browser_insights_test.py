@@ -37,6 +37,8 @@ with sync_playwright() as playwright:
     assert 'Other transactions' in page.inner_text('#insight-origins')
     assert 'Salary' in page.inner_text('#insight-income-sources')
     assert '100.0%' in page.inner_text('#insight-income-sources')
+    assert page.locator('#insight-cash-flow tbody tr').count() == 5
+    assert '35,800' in page.locator('#insight-cash-flow tbody tr').last.inner_text()
     # Panel checks
     page.click('#demo')
     assert page.inner_text('#insight-count') == '0'
