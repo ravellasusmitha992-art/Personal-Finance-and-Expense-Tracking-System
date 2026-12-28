@@ -638,7 +638,7 @@ textarea{width:100%;resize:vertical}
 .budget-alert-item.severity-warning{background:var(--amber-soft);color:var(--amber-dark)}
 .budget-alert-item.severity-critical,.budget-alert-item.severity-exceeded{background:var(--red-soft);color:var(--red)}
 .notifications-dashboard{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
-.notifications-heading,.notification-list-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}
+.notifications-heading,.notification-list-heading,.goal-sort-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}
 .notifications-heading h1,.notification-list-heading h2{margin:0}
 .notification-panel{margin-bottom:18px;padding:21px}
 .notification-panel h2{margin-bottom:14px}
@@ -660,8 +660,8 @@ textarea{width:100%;resize:vertical}
 .category-budget-list li button{padding:6px 9px;color:var(--red)}
 .category-budget-list .empty{display:block;padding:12px 0}
 .notification-list-heading{margin-top:22px}
-.notification-list-heading label{display:flex;align-items:center;gap:8px;margin:0;color:var(--text-muted);font-size:13px}
-.notification-list-heading select{width:auto}
+.notification-list-heading label,.goal-sort-bar label{display:flex;align-items:center;gap:8px;margin:0;color:var(--text-muted);font-size:13px}
+.notification-list-heading select,.goal-sort-bar select{width:auto}
 .notification-list{display:grid;gap:12px}
 .notification-card{padding:17px 19px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
 .notification-card.is-unread{border-left:4px solid var(--indigo);background:var(--indigo-soft)}
@@ -743,7 +743,7 @@ table{color:var(--text-primary)}
   .recurring-upcoming li span{text-align:left}
   .recurring-filters,.recurring-list{grid-template-columns:1fr}
   .recurring-card{padding:18px}
-  .notifications-heading,.notification-list-heading{align-items:flex-start;flex-direction:column}
+  .notifications-heading,.notification-list-heading,.goal-sort-bar{align-items:flex-start;flex-direction:column}
   .notification-panel{padding:16px}
   .notification-thresholds{grid-template-columns:1fr}
   .notification-severities{align-items:flex-start;flex-direction:column}

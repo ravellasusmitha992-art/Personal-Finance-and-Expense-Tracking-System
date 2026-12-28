@@ -9,6 +9,7 @@ const today = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,
 let healthSelectedMonth = today.slice(0,7);
 let notificationBudgetMonth = today.slice(0,7);
 let notificationViewFilter = 'All';
+let savingsGoalSort = 'default';
 let reportState = {
   period: 'Monthly',
   year: Number(today.slice(0,4)),
@@ -204,6 +205,7 @@ function activateFinanceUser(user){
     document.querySelector('footer').textContent='Personal Finance and Expense Tracking System · Saved in this browser';
     clearFinanceImportStatus();
     clearBudgetCopyFeedback();
+    savingsGoalSort = 'default';
     resetFilters();
     return true;
   }catch(error){
@@ -215,6 +217,7 @@ function activateFinanceUser(user){
     writable=false;
     clearFinanceImportStatus();
     clearBudgetCopyFeedback();
+    savingsGoalSort = 'default';
     resetFilters();
     alert(financeDataError+' Check browser storage and existing finance data.');
     return false;
@@ -907,6 +910,27 @@ function renderSavingsDashboard(user) {
   appendGoalSummary(summary, 'Total remaining', money(totalRemaining));
   appendGoalSummary(summary, 'Completed goals', String(completed));
 
+  const sortBar = node('div', '', 'goal-sort-bar');
+  const sortLabel = document.createElement('label');
+  sortLabel.htmlFor = 'goal-sort';
+  sortLabel.textContent = 'Sort goals';
+  const sortSelect = document.createElement('select');
+  sortSelect.id = 'goal-sort';
+  [
+    ['Default order', 'default'],
+    ['Progress: Highest First', 'progress-desc'],
+    ['Progress: Lowest First', 'progress-asc'],
+    ['Target Amount: Highest First', 'target-desc'],
+    ['Target Amount: Lowest First', 'target-asc'],
+    ['Remaining Amount: Lowest First', 'remaining-asc'],
+    ['Target Date: Earliest First', 'date-asc'],
+    ['Target Date: Latest First', 'date-desc']
+  ].forEach(([label, value]) => sortSelect.add(new Option(label, value)));
+  sortSelect.value = savingsGoalSort;
+  sortSelect.disabled = !goals.length || Boolean(loadError);
+  sortLabel.append(sortSelect);
+  sortBar.append(sortLabel);
+
   const feedback = node('p', loadError, 'goal-feedback');
   feedback.id = 'goals-feedback';
   feedback.setAttribute('role', 'status');
@@ -914,15 +938,24 @@ function renderSavingsDashboard(user) {
   feedback.hidden = !loadError;
   const list = node('div', '', 'goal-list');
   list.id = 'goal-list';
-  if (!goals.length && !loadError) {
-    const empty = node('div', '', 'goal-empty');
-    empty.append(node('h2', 'No savings goals yet'), node('p', 'Create a goal to start tracking your progress.'));
-    list.append(empty);
-  } else {
-    goals.forEach(goal => list.append(renderSavingsGoal(goal)));
+  function renderGoalList() {
+    list.replaceChildren();
+    if (!goals.length && !loadError) {
+      const empty = node('div', '', 'goal-empty');
+      empty.append(node('h2', 'No savings goals yet'), node('p', 'Create a goal to start tracking your progress.'));
+      list.append(empty);
+      return;
+    }
+    const sorted = FinanceUtils.sortSavingsGoals(goals, savingsGoalSort);
+    sorted.forEach(goal => list.append(renderSavingsGoal(goal)));
   }
-  section.append(heading, summary, feedback, list);
+  renderGoalList();
+  section.append(heading, summary, sortBar, feedback, list);
 
+  sortSelect.addEventListener('change', () => {
+    savingsGoalSort = sortSelect.value;
+    renderGoalList();
+  });
   addButton.addEventListener('click', () => openGoalEditor());
   list.addEventListener('click', event => {
     const button = event.target.closest('button[data-action]');
@@ -3666,6 +3699,7 @@ function logout() {
   financeDataError='';
   clearFinanceImportStatus();
   clearBudgetCopyFeedback();
+  savingsGoalSort = 'default';
   if($('budget-copy-dialog').open) $('budget-copy-dialog').close();
   pendingLoginMessage = 'You have been logged out.';
   pendingLoginSuccess = true;
