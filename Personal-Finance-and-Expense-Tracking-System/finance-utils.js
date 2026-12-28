@@ -462,18 +462,40 @@ const FinanceUtils = (() => {
     return next;
   }
 
-  function filterBills(bills,{query='',status='All',category='All',sort='ascending',getStatus}={}){
+  function filterBills(bills,{query='',status='All',category='All',upcoming='all',sort='ascending',today='',addDays,getStatus}={}){
     if(!Array.isArray(bills)) return [];
     const term=String(query||'').trim().toLowerCase();
     const direction=sort==='descending'?-1:1;
     const statusOf=bill=>typeof getStatus==='function'?getStatus(bill):bill.status;
+    const upcomingWindows={'7':7,'15':15,'30':30};
+    const hasWindow=Object.hasOwn(upcomingWindows,upcoming);
+    const checkUpcoming=upcoming==='upcoming'||hasWindow;
+    const addDaysFallback=(iso,days)=>{
+      const [y,m,d]=iso.split('-').map(Number);
+      const next=new Date(Date.UTC(y,m-1,d+days));
+      if(next.getUTCFullYear()>9999) return '9999-12-31';
+      return [String(next.getUTCFullYear()).padStart(4,'0'),
+        String(next.getUTCMonth()+1).padStart(2,'0'),
+        String(next.getUTCDate()).padStart(2,'0')].join('-');
+    };
+    const upcomingLimit=hasWindow&&isDate(today)
+      ? (typeof addDays==='function'?addDays(today,upcomingWindows[upcoming]):addDaysFallback(today,upcomingWindows[upcoming]))
+      : null;
     return bills.filter(bill=>{
       if(!bill||typeof bill!=='object') return false;
       const name=typeof bill.name==='string'?bill.name:'';
       if(!name.toLowerCase().includes(term)) return false;
-      if(status!=='All'&&statusOf(bill)!==status) return false;
+      const billStatusValue=statusOf(bill);
+      if(status!=='All'&&billStatusValue!==status) return false;
       const billCategory=typeof bill.category==='string'?bill.category:'';
-      return category==='All'||billCategory===category;
+      if(category!=='All'&&billCategory!==category) return false;
+      if(checkUpcoming){
+        if(!isDate(today)||!isDate(bill.dueDate)) return false;
+        if(billStatusValue==='Paid'||billStatusValue==='Overdue') return false;
+        if(bill.dueDate<today) return false;
+        if(hasWindow&&(!isDate(upcomingLimit)||bill.dueDate>upcomingLimit)) return false;
+      }
+      return true;
     }).sort((a,b)=>{
       const aDate=typeof a.dueDate==='string'?a.dueDate:'';
       const bDate=typeof b.dueDate==='string'?b.dueDate:'';

@@ -1462,6 +1462,16 @@ function renderBillsDashboard(user) {
   categoryFilter.setAttribute('aria-label', 'Filter bills by category');
   categoryFilter.add(new Option('All categories', 'All'));
   billCategories.forEach(category => categoryFilter.add(new Option(category, category)));
+  const upcomingFilter = document.createElement('select');
+  upcomingFilter.id = 'bill-upcoming-filter';
+  upcomingFilter.setAttribute('aria-label', 'Filter upcoming bills');
+  [
+    ['All bills', 'all'],
+    ['Due within 7 days', '7'],
+    ['Due within 15 days', '15'],
+    ['Due within 30 days', '30'],
+    ['All upcoming bills', 'upcoming']
+  ].forEach(([label, value]) => upcomingFilter.add(new Option(label, value)));
   const sort = document.createElement('select');
   sort.id = 'bill-sort';
   sort.setAttribute('aria-label', 'Sort bills by due date');
@@ -1470,7 +1480,7 @@ function renderBillsDashboard(user) {
   const clearFilters = node('button', 'Clear filters');
   clearFilters.type = 'button';
   clearFilters.id = 'bill-clear-filters';
-  filters.append(search, statusFilter, categoryFilter, sort, clearFilters);
+  filters.append(search, statusFilter, categoryFilter, upcomingFilter, sort, clearFilters);
 
   const feedback = node('p', loadError, 'bill-feedback');
   feedback.id = 'bills-feedback';
@@ -1485,7 +1495,10 @@ function renderBillsDashboard(user) {
       query: search.value,
       status: statusFilter.value,
       category: categoryFilter.value,
+      upcoming: upcomingFilter.value,
       sort: sort.value,
+      today,
+      addDays: addDaysToIsoDate,
       getStatus: billStatus
     });
     list.replaceChildren();
@@ -1507,10 +1520,11 @@ function renderBillsDashboard(user) {
     search.value = '';
     statusFilter.value = 'All';
     categoryFilter.value = 'All';
+    upcomingFilter.value = 'all';
     sort.value = 'ascending';
     renderList();
   });
-  [search, statusFilter, categoryFilter, sort].forEach(control => {
+  [search, statusFilter, categoryFilter, upcomingFilter, sort].forEach(control => {
     control.addEventListener(control === search ? 'input' : 'change', renderList);
   });
   list.addEventListener('click', event => {
