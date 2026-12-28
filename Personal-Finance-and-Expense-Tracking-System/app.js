@@ -758,7 +758,9 @@ function readSavingsGoals(user) {
     typeof goal.targetDate === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(goal.targetDate) &&
     isValidGoalDate(goal.targetDate) &&
-    typeof goal.description === 'string'
+    typeof goal.description === 'string' &&
+    (goal.completedDate === undefined ||
+      (typeof goal.completedDate === 'string' && isValidGoalDate(goal.completedDate)))
   );
   if (!valid) throw new Error('Saved savings goal data is invalid.');
   return goals;
@@ -842,6 +844,11 @@ function renderSavingsGoal(goal) {
     complete ? 'goal-state completed' : 'goal-state'));
   card.setAttribute('aria-labelledby', titleId);
   card.append(top, node('p', 'Target date: ' + formatGoalDate(goal.targetDate), 'goal-date'));
+  if (complete) {
+    card.append(node('p', 'Completed on: ' +
+      (isValidGoalDate(goal.completedDate) ? formatGoalDate(goal.completedDate) : 'Not recorded'),
+      'goal-date'));
+  }
   if (goal.description) card.append(node('p', goal.description, 'goal-description'));
 
   const amounts = node('div', '', 'goal-amounts');
@@ -936,28 +943,54 @@ function renderSavingsDashboard(user) {
   feedback.setAttribute('role', 'status');
   feedback.setAttribute('aria-live', 'polite');
   feedback.hidden = !loadError;
+  const activeHeading = node('h2', 'Active goals', 'goal-section-heading');
   const list = node('div', '', 'goal-list');
   list.id = 'goal-list';
+  const completedSection = node('section', '', 'completed-goals-section');
+  completedSection.id = 'completed-goals-section';
+  completedSection.append(node('h2', 'Completed goals', 'goal-section-heading'));
+  const completedList = node('div', '', 'goal-list');
+  completedList.id = 'completed-goal-list';
+  completedSection.append(completedList);
   function renderGoalList() {
     list.replaceChildren();
+    completedList.replaceChildren();
     if (!goals.length && !loadError) {
       const empty = node('div', '', 'goal-empty');
       empty.append(node('h2', 'No savings goals yet'), node('p', 'Create a goal to start tracking your progress.'));
       list.append(empty);
+      const completedEmpty = node('div', '', 'goal-empty');
+      completedEmpty.append(node('p', 'No completed goals yet.'));
+      completedList.append(completedEmpty);
       return;
     }
     const sorted = FinanceUtils.sortSavingsGoals(goals, savingsGoalSort);
-    sorted.forEach(goal => list.append(renderSavingsGoal(goal)));
+    const activeGoals = sorted.filter(goal => goal.savedPaise < goal.targetPaise);
+    const completedGoals = sorted.filter(goal => goal.savedPaise >= goal.targetPaise);
+    if (!activeGoals.length && !loadError) {
+      const empty = node('div', '', 'goal-empty');
+      empty.append(node('p', 'No active savings goals.'));
+      list.append(empty);
+    } else {
+      activeGoals.forEach(goal => list.append(renderSavingsGoal(goal)));
+    }
+    if (!completedGoals.length && !loadError) {
+      const completedEmpty = node('div', '', 'goal-empty');
+      completedEmpty.append(node('p', 'No completed goals yet.'));
+      completedList.append(completedEmpty);
+    } else {
+      completedGoals.forEach(goal => completedList.append(renderSavingsGoal(goal)));
+    }
   }
   renderGoalList();
-  section.append(heading, summary, sortBar, feedback, list);
+  section.append(heading, summary, sortBar, feedback, activeHeading, list, completedSection);
 
   sortSelect.addEventListener('change', () => {
     savingsGoalSort = sortSelect.value;
     renderGoalList();
   });
   addButton.addEventListener('click', () => openGoalEditor());
-  list.addEventListener('click', event => {
+  function handleGoalAction(event) {
     const button = event.target.closest('button[data-action]');
     if (!button) return;
     const activeUser = checkSession();
@@ -983,7 +1016,9 @@ function renderSavingsDashboard(user) {
       const remainingGoals = activeGoals.filter(item => item.id !== goal.id);
       if (saveSavingsGoals(activeUser, remainingGoals)) showDashboard('#savings');
     }
-  });
+  }
+  list.addEventListener('click', handleGoalAction);
+  completedList.addEventListener('click', handleGoalAction);
 
   return section;
 }
@@ -3783,19 +3818,22 @@ $('goal-form').addEventListener('submit', event => {
     showGoalFormError(form, null, 'Unable to read saved goals. The stored goal data may be unavailable or invalid.');
     return;
   }
-  const goal = {
+  const goalIndex = goals.findIndex(item => item.id === editingGoalId);
+  if (editingGoalId && goalIndex === -1) {
+    showGoalFormError(form, null, 'This savings goal no longer exists. Close the form and try again.');
+    return;
+  }
+  const existingGoal = editingGoalId ? goals[goalIndex] : null;
+  const wasComplete = Boolean(existingGoal && existingGoal.savedPaise >= existingGoal.targetPaise);
+  const goal = FinanceUtils.applyGoalCompletionDate({
+    ...(existingGoal || {}),
     id: editingGoalId || newGoalId(goals),
     name,
     targetPaise: Math.round(targetAmount * 100),
     savedPaise: Math.round(savedAmount * 100),
     targetDate,
     description: $('goal-description').value.trim()
-  };
-  const goalIndex = goals.findIndex(item => item.id === editingGoalId);
-  if (editingGoalId && goalIndex === -1) {
-    showGoalFormError(form, null, 'This savings goal no longer exists. Close the form and try again.');
-    return;
-  }
+  }, wasComplete, localIsoDate());
   if (editingGoalId) goals[goalIndex] = goal;
   else goals.unshift(goal);
 
@@ -3844,7 +3882,9 @@ $('contribution-form').addEventListener('submit', event => {
       'Contribution cannot exceed the remaining amount of ' + money(remainingPaise) + '.');
     return;
   }
+  const wasComplete = goal.savedPaise >= goal.targetPaise;
   goal.savedPaise += contributionPaise;
+  goals[goals.indexOf(goal)] = FinanceUtils.applyGoalCompletionDate(goal, wasComplete, localIsoDate());
   if (!saveSavingsGoals(user, goals)) {
     showGoalFormError(form, null, 'Unable to save goals. Check browser storage settings and available space.');
     return;

@@ -302,7 +302,9 @@ test('app savings dashboard renders sort options, reorders cards without modifyi
 
   const sortSelect = findById(main, 'goal-sort');
   const list = findById(main, 'goal-list');
+  const completedList = findById(main, 'completed-goal-list');
   assert.ok(sortSelect);
+  assert.ok(completedList);
   assert.equal(sortSelect.value, 'default');
   assert.deepEqual(sortSelect.options.map(o => o.text), [
     'Default order',
@@ -315,30 +317,36 @@ test('app savings dashboard renders sort options, reorders cards without modifyi
     'Target Date: Latest First'
   ]);
 
-  const cardOrder = () => list.children.map(card => card.getAttribute('aria-labelledby'));
-  assert.deepEqual(cardOrder(), ['goal-title-g1', 'goal-title-g2', 'goal-title-g3']);
+  const cardOrder = (el = list) => el.children.map(card => card.getAttribute('aria-labelledby'));
+  assert.deepEqual(cardOrder(list), ['goal-title-g1', 'goal-title-g3']);
+  assert.deepEqual(cardOrder(completedList), ['goal-title-g2']);
 
   sortSelect.value = 'progress-desc';
   sortSelect.dispatchEvent('change', {});
-  assert.deepEqual(cardOrder(), ['goal-title-g2', 'goal-title-g3', 'goal-title-g1']);
-  assert.match(collectText(list.children[0]), /Completed/);
-  assert.match(collectText(list.children[1]), /In progress/);
+  assert.deepEqual(cardOrder(list), ['goal-title-g3', 'goal-title-g1']);
+  assert.deepEqual(cardOrder(completedList), ['goal-title-g2']);
+  assert.match(collectText(completedList.children[0]), /Completed/);
+  assert.match(collectText(list.children[0]), /In progress/);
 
   sortSelect.value = 'target-desc';
   sortSelect.dispatchEvent('change', {});
-  assert.deepEqual(cardOrder(), ['goal-title-g1', 'goal-title-g3', 'goal-title-g2']);
+  assert.deepEqual(cardOrder(list), ['goal-title-g1', 'goal-title-g3']);
+  assert.deepEqual(cardOrder(completedList), ['goal-title-g2']);
 
   sortSelect.value = 'remaining-asc';
   sortSelect.dispatchEvent('change', {});
-  assert.deepEqual(cardOrder(), ['goal-title-g2', 'goal-title-g3', 'goal-title-g1']);
+  assert.deepEqual(cardOrder(list), ['goal-title-g3', 'goal-title-g1']);
+  assert.deepEqual(cardOrder(completedList), ['goal-title-g2']);
 
   sortSelect.value = 'date-asc';
   sortSelect.dispatchEvent('change', {});
-  assert.deepEqual(cardOrder(), ['goal-title-g2', 'goal-title-g3', 'goal-title-g1']);
+  assert.deepEqual(cardOrder(list), ['goal-title-g3', 'goal-title-g1']);
+  assert.deepEqual(cardOrder(completedList), ['goal-title-g2']);
 
   sortSelect.value = 'date-desc';
   sortSelect.dispatchEvent('change', {});
-  assert.deepEqual(cardOrder(), ['goal-title-g1', 'goal-title-g3', 'goal-title-g2']);
+  assert.deepEqual(cardOrder(list), ['goal-title-g1', 'goal-title-g3']);
+  assert.deepEqual(cardOrder(completedList), ['goal-title-g2']);
 
   // Sorting never mutates stored data
   assert.equal(localStorage.getItem(aliceGoalsKey), aliceBefore);

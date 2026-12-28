@@ -298,6 +298,8 @@ textarea{width:100%;resize:vertical}
 .goal-empty h2{margin-bottom:6px}
 .goal-feedback{margin:0 0 15px;color:var(--red)}
 .goal-feedback.success{color:var(--green)}
+.goal-section-heading{margin:20px 0 12px}
+.completed-goals-section{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;margin-top:24px}
 .dialog-message{min-height:1.5em}
 .goal-card button:focus-visible,.savings-dashboard button:focus-visible{
   outline:3px solid var(--focus-ring);
