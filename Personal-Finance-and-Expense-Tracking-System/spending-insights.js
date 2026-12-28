@@ -83,7 +83,19 @@ const SpendingInsights=(()=>{
     return result;
   }
 
+  function incomeSources(rows){
+    const sources=new Map();
+    let total=0;
+    for(const row of rows){
+      if(row.type!=='Income') continue;
+      const source=sources.get(row.group)||{category:row.group,total:0,count:0};
+      source.total+=row.value;source.count++;total+=row.value;sources.set(row.group,source);
+    }
+    return [...sources.values()].sort((a,b)=>b.total-a.total||a.category.localeCompare(b.category))
+      .map(source=>({...source,share:total?source.total/total:0}));
+  }
+
   // Public API
-  return {expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
+  return {incomeSources, expenseOrigins, categoryConcentration, expenseBands, repeatExpenses, weekdayExpenses, dailyExpenses, monthRows, monthlyActivity, };
 })();
 if(typeof module!=='undefined'&&module.exports) module.exports=SpendingInsights;
