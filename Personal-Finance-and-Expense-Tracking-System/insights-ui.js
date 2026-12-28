@@ -1,0 +1,72 @@
+'use strict';
+const insightPanels=[];
+let insightMonth=null;
+
+function insightTable(model){
+  const section=node('section','','insight-panel');
+  section.id=model.id;
+  section.append(node('h2',model.title));
+  if(model.detail) section.append(node('p',model.detail,'insight-detail'));
+  if(!model.rows.length){
+    section.append(node('p','No matching transactions this month.','empty'));
+    return section;
+  }
+  const wrap=node('div','','insight-table-wrap');
+  const table=document.createElement('table');
+  table.setAttribute('aria-label',model.title);
+  const head=document.createElement('thead');
+  const headings=document.createElement('tr');
+  for(const title of model.columns){
+    const cell=node('th',title);
+    cell.scope='col';
+    headings.append(cell);
+  }
+  head.append(headings);
+  const body=document.createElement('tbody');
+  for(const row of model.rows){
+    const tr=document.createElement('tr');
+    row.forEach((value,index)=>{
+      const cell=node(index?'td':'th',String(value));
+      if(!index) cell.scope='row';
+      tr.append(cell);
+    });
+    body.append(tr);
+  }
+  table.append(head,body);wrap.append(table);section.append(wrap);
+  return section;
+}
+function renderSpendingInsights(){
+  insightMonth=FinanceUtils.isMonth(insightMonth)?insightMonth:$('month').value;
+  if(!FinanceUtils.isMonth(insightMonth)) insightMonth=localIsoDate().slice(0,7);
+  const section=node('section','','insights-dashboard');
+  section.id='dashboard-placeholder';
+  const heading=node('h1','Spending Insights');
+  heading.tabIndex=-1;
+  const controls=node('nav','','insights-nav');
+  const month=document.createElement('input');
+  month.type='month';month.id='insights-month';month.min='1900-01';month.max='9999-12';
+  month.value=insightMonth;month.setAttribute('aria-label','Insights month');
+  month.onchange=()=>{
+    if(FinanceUtils.isMonth(month.value)){insightMonth=month.value;showDashboard('#insights');}
+    else month.value=insightMonth;
+  };
+  controls.append(heading,month);
+  const rows=SpendingInsights.monthRows(data.rows,insightMonth);
+  const activity=SpendingInsights.monthlyActivity(rows);
+  const cards=node('div','','insights-metrics');
+  for(const [label,value,id] of [
+    ['Recorded income',money(activity.income),'insight-income'],
+    ['Recorded expenses',money(activity.expenses),'insight-expenses'],
+    ['Net cash flow',money(activity.net),'insight-net'],
+    ['Transactions',activity.transactions,'insight-count']
+  ]){
+    const card=node('div','','insights-metric');card.append(node('span',label));
+    const amount=node('b',String(value));amount.id=id;card.append(amount);cards.append(card);
+  }
+  const source=node('p',data===personal?'Based on this account’s recorded transactions.':'Demo transactions only.','insight-detail');
+  const grid=node('div','','insights-grid');
+  const models=insightPanels.map(factory=>factory(rows,insightMonth));
+  models.forEach(model=>grid.append(insightTable(model)));
+  section.append(controls,source,cards,grid);
+  return section;
+}
