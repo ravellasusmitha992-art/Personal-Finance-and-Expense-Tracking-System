@@ -762,3 +762,8 @@ table{color:var(--text-primary)}
 .filtered-totals span{display:block;font-size:12px;color:var(--text-secondary)}
 .filtered-totals b{font-size:14px;font-variant-numeric:tabular-nums}
 @media(max-width:480px){.filtered-totals{grid-template-columns:1fr}.filtered-totals>div{display:flex;align-items:center;justify-content:space-between;gap:12px}}
+
+.month-navigation{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.month-navigation input{min-width:125px}
+.month-navigation button{padding:9px 12px}
+@media(max-width:480px){.month-navigation{width:100%}.month-navigation input{flex:1}}

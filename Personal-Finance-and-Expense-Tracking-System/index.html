@@ -78,7 +78,12 @@
 <main id="overview">
 <nav>
 <h1>Monthly overview</h1>
-<input type="month" id="month" aria-label="Month">
+<div class="month-navigation">
+<button id="previous-month" type="button" aria-label="Previous month">‹</button>
+<input type="month" id="month" aria-label="Month" min="1900-01" max="9999-12">
+<button id="next-month" type="button" aria-label="Next month">›</button>
+<button id="current-month" type="button">This month</button>
+</div>
 <button class="primary" id="add">＋ Add transaction</button>
 </nav>
 <div class="grid">
