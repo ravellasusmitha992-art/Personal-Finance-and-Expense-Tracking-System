@@ -127,6 +127,7 @@ function render(){
   $('csv').disabled=!visible.length;
   $('import-preview').disabled=data!==personal||!activeFinanceEmail||!writable;
   $('export-finance-json').disabled=data!==personal||!activeFinanceEmail||!writable;
+  $('import-finance-json').disabled=data!==personal||!activeFinanceEmail||!writable;
   $('csv').setAttribute('aria-label','Export CSV ('+filteredTotals.count+' matching transactions)');
   if(!visible.length) $('list').append(node('p',rows.length?'No matching transactions.':'Add a transaction or try the demo.','empty'));
   const page=FinanceUtils.paginate(visible,transactionPage);
@@ -200,6 +201,7 @@ function activateFinanceUser(user){
     writable=true;
     $('demo').textContent='Try demo';
     document.querySelector('footer').textContent='Personal Finance and Expense Tracking System · Saved in this browser';
+    clearFinanceImportStatus();
     resetFilters();
     return true;
   }catch(error){
@@ -209,6 +211,7 @@ function activateFinanceUser(user){
     activeFinanceEmail=user.email;
     financeDataError='Unable to load this account’s transaction and budget data.';
     writable=false;
+    clearFinanceImportStatus();
     resetFilters();
     alert(financeDataError+' Check browser storage and existing finance data.');
     return false;
@@ -397,6 +400,133 @@ $('csv-import-confirm').onclick=()=>{
   $('month').value=plan.added[0].date.slice(0,7);
   $('csv-import-dialog').close();
   resetFilters();
+};
+function clearFinanceImportStatus(){
+  const status=$('finance-import-status');
+  if(!status) return;
+  status.textContent='';
+  status.hidden=true;
+}
+let jsonPreviewVersion=0;
+let jsonPreview=null;
+function setJsonImportStatus(message,isError=false){
+  const status=$('json-import-status');
+  status.textContent=message;
+  status.className=isError?'form-message':'';
+}
+function clearJsonPreview(){
+  jsonPreviewVersion++;
+  jsonPreview=null;
+  $('json-import-file').value='';
+  setJsonImportStatus('');
+  $('json-import-preview').replaceChildren();
+  $('json-import-confirm').disabled=true;
+}
+function updateJsonImportPlan(){
+  if(!jsonPreview||jsonPreview.account!==activeFinanceEmail||!csvAccountAvailable()){
+    $('json-import-confirm').disabled=true;
+    return null;
+  }
+  const plan=FinanceUtils.planFinanceJsonImport(data,jsonPreview.backup);
+  const summaryParts=[
+    plan.addedRows.length+' new transaction'+(plan.addedRows.length===1?'':'s')+
+      (plan.skippedRows?' ('+plan.skippedRows+' skipped)':''),
+    plan.addedLimits.length+' new monthly budget'+(plan.addedLimits.length===1?'':'s')+
+      (plan.skippedLimits?' ('+plan.skippedLimits+' skipped)':''),
+    plan.addedCategoryLimits.length+' new category budget'+(plan.addedCategoryLimits.length===1?'':'s')+
+      (plan.skippedCategoryLimits?' ('+plan.skippedCategoryLimits+' skipped)':'')
+  ];
+  const exportedNote=jsonPreview.backup.exportedAt?'Exported: '+jsonPreview.backup.exportedAt+'. ':'';
+  setJsonImportStatus(plan.hasChanges
+    ? exportedNote+'Ready to import: '+summaryParts.join(', ')+'.'
+    : exportedNote+'Nothing new to import: '+summaryParts.join(', ')+'.');
+  $('json-import-confirm').disabled=!plan.hasChanges;
+  return plan;
+}
+function renderJsonImportPreview(plan){
+  const container=$('json-import-preview');
+  container.replaceChildren();
+  if(plan.addedRows.length){
+    container.append(node('p','Transactions to import (showing up to 10):'));
+    const list=node('ol','');
+    for(const record of plan.addedRows.slice(0,10)){
+      list.append(node('li',record.date+' · '+record.note+' · '+record.group+' · '+record.type+' · '+money(record.value)));
+    }
+    container.append(list);
+  }
+  if(plan.addedLimits.length||plan.addedCategoryLimits.length){
+    container.append(node('p','Budgets to import (showing up to 10):'));
+    const list=node('ol','');
+    const budgetItems=[
+      ...plan.addedLimits.map(item=>item.month+' · Monthly budget · '+money(item.amount)),
+      ...plan.addedCategoryLimits.map(item=>item.month+' · '+item.category+' · '+money(item.amount))
+    ];
+    for(const text of budgetItems.slice(0,10)){
+      list.append(node('li',text));
+    }
+    container.append(list);
+  }
+}
+$('import-finance-json').onclick=()=>{
+  if(!csvAccountAvailable()) return;
+  clearFinanceImportStatus();
+  clearJsonPreview();
+  $('json-import-dialog').showModal();
+};
+$('json-import-dialog').addEventListener('close',clearJsonPreview);
+$('json-import-file').onchange=async()=>{
+  const version=++jsonPreviewVersion;
+  const account=activeFinanceEmail;
+  jsonPreview=null;
+  $('json-import-confirm').disabled=true;
+  $('json-import-preview').replaceChildren();
+  const file=$('json-import-file').files[0];
+  if(!file){setJsonImportStatus('Choose a JSON backup file.',true);return;}
+  setJsonImportStatus('Checking JSON backup…');
+  try{
+    if(file.size>5000000) throw Error('JSON backup must be smaller than 5 MB.');
+    const content=await file.text();
+    if(version!==jsonPreviewVersion||!$('json-import-dialog').open||account!==activeFinanceEmail||!csvAccountAvailable()) return;
+    const backup=FinanceUtils.parseFinanceJson(content,groups);
+    jsonPreview={account,backup};
+    const plan=updateJsonImportPlan();
+    if(plan) renderJsonImportPreview(plan);
+  }catch(error){
+    if(version===jsonPreviewVersion&&$('json-import-dialog').open){
+      setJsonImportStatus(error&&error.message?error.message:'Unable to read the selected JSON backup file.',true);
+    }
+  }
+};
+$('json-import-confirm').onclick=()=>{
+  if(!$('json-import-dialog').open) return;
+  const user=checkSession();
+  if(!user||user.email!==activeFinanceEmail||financeStorageKey!==financeKeyForUser(user)){
+    setJsonImportStatus('Active account changed. Reopen the import dialog and try again.',true);
+    return;
+  }
+  const plan=updateJsonImportPlan();
+  if(!plan||!plan.hasChanges) return;
+  const summary=
+    plan.addedRows.length+' transaction'+(plan.addedRows.length===1?'':'s')+', '+
+    plan.addedLimits.length+' monthly budget'+(plan.addedLimits.length===1?'':'s')+', and '+
+    plan.addedCategoryLimits.length+' category budget'+(plan.addedCategoryLimits.length===1?'':'s');
+  if(!confirm('Import '+summary+' into this account?')) return;
+  if(!save(plan.data,plan.months)){
+    setJsonImportStatus('Import failed. Your existing data has not been changed.',true);
+    return;
+  }
+  const targetMonth=plan.addedRows.length
+    ? plan.addedRows[0].date.slice(0,7)
+    : plan.months[0];
+  if(targetMonth&&FinanceUtils.isMonth(targetMonth)) $('month').value=targetMonth;
+  $('json-import-dialog').close();
+  resetFilters();
+  const status=$('finance-import-status');
+  status.textContent='Imported '+summary+' successfully.'+
+    ((plan.skippedRows||plan.skippedLimits||plan.skippedCategoryLimits)
+      ? ' Existing and duplicate records were skipped.'
+      : '');
+  status.hidden=false;
 };
 function selectOverviewMonth(month){
   if(!FinanceUtils.isMonth(month)) return;
@@ -3185,6 +3315,8 @@ function checkSession() {
 
 function showAuth(panel, message = '', success = false) {
   if($('csv-import-dialog').open) $('csv-import-dialog').close();
+  if($('json-import-dialog').open) $('json-import-dialog').close();
+  clearFinanceImportStatus();
   $('app-shell').hidden = true;
   $('auth-view').hidden = false;
   $('login-panel').hidden = panel !== 'login';
@@ -3413,6 +3545,7 @@ function logout() {
   personal={rows:[],limits:{}};
   data=personal;
   financeDataError='';
+  clearFinanceImportStatus();
   pendingLoginMessage = 'You have been logged out.';
   pendingLoginSuccess = true;
   const alreadyOnLogin = window.location.hash === '#login';
@@ -3759,6 +3892,7 @@ window.addEventListener('storage', event => {
   if (event.key === null || watchedKeys.includes(event.key)) {
     if (event.key === null || event.key === financeKeyForCurrentUser) {
       if ($('csv-import-dialog').open) $('csv-import-dialog').close();
+      if ($('json-import-dialog').open) $('json-import-dialog').close();
       if ($('editor').open || $('planner').open) {
         $('editor').close();
         $('planner').close();
