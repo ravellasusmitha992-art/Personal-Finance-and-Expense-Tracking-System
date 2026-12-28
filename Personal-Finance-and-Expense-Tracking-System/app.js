@@ -110,6 +110,7 @@ function render(){
   $('filtered-net').className=filteredTotals.net<0?'red':'';
   $('list').replaceChildren();
   $('csv').disabled=!visible.length;
+  $('csv').setAttribute('aria-label','Export CSV ('+filteredTotals.count+' matching transactions)');
   if(!visible.length) $('list').append(node('p',rows.length?'No matching transactions.':'Add a transaction or try the demo.','empty'));
   const page=FinanceUtils.paginate(visible,transactionPage);
   transactionPage=page.page;
