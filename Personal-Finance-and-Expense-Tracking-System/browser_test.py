@@ -8,7 +8,8 @@ import re
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.environ.get('CHROME_EXECUTABLE'),args=['--no-sandbox'])
  t=b.new_page()
- t.on('dialog', lambda dialog: dialog.accept())
+ dialog_action = {'accept': True}
+ t.on('dialog', lambda dialog: dialog.accept() if dialog_action['accept'] else dialog.dismiss())
  url=Path('index.html').resolve().as_uri()
  def add_recurring(title,amount,kind,category,frequency,start,end=''):
   t.click('#add-recurring')
@@ -172,6 +173,10 @@ with sync_playwright() as p:
  t.fill('#goal-saved','250')
  t.click('#goal-form button.primary')
  assert 'Travel fund' in t.inner_text('#goal-list')
+ dialog_action['accept'] = False
+ t.locator('.goal-card').filter(has_text='Travel fund').get_by_role('button',name='Delete Travel fund').click()
+ assert 'Travel fund' in t.inner_text('#goal-list')
+ dialog_action['accept'] = True
  t.evaluate("window.__originalSavingsSetItem = localStorage.setItem.bind(localStorage); localStorage.setItem = function(key, value) { if (key === 'personal-finance-savings-goals-v1:ada%40example.com') throw new DOMException('Quota exceeded', 'QuotaExceededError'); return window.__originalSavingsSetItem(key, value); };")
  t.locator('.goal-card').filter(has_text='Travel fund').get_by_role('button',name='Delete Travel fund').click()
  assert 'Unable to save goals' in t.inner_text('#goals-feedback')
