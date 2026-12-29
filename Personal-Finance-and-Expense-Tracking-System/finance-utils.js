@@ -572,7 +572,105 @@ const FinanceUtils = (() => {
     return sortRecurringTransactions(filtered,sort);
   }
 
+  function savingsGoalYears(goals,currentYear=''){
+    const isYear=value=>/^(?:19\d{2}|[2-9]\d{3})$/.test(String(value??'').trim());
+    const years=new Set();
+    if(isYear(currentYear)) years.add(String(currentYear).trim());
+    if(Array.isArray(goals)){
+      for(const goal of goals){
+        if(!goal||typeof goal!=='object') continue;
+        if(isDate(goal.targetDate)) years.add(goal.targetDate.slice(0,4));
+        if(isDate(goal.completedDate)) years.add(goal.completedDate.slice(0,4));
+        if(Array.isArray(goal.contributions)){
+          for(const entry of goal.contributions){
+            if(entry&&typeof entry==='object'&&isDate(entry.date)){
+              years.add(entry.date.slice(0,4));
+            }
+          }
+        }
+      }
+    }
+    return [...years].sort((a,b)=>b.localeCompare(a));
+  }
+
+  function yearlySavingsGoalSummary(goals,year){
+    const yearText=String(year??'').trim();
+    const validYear=/^(?:19\d{2}|[2-9]\d{3})$/.test(yearText);
+    const empty={
+      year:validYear?yearText:'',
+      totalContributionsPaise:0,
+      contributionCount:0,
+      completedInYearCount:0,
+      activeGoalsCount:0,
+      completedGoalsCount:0,
+      goalTotals:[],
+      completedGoals:[],
+      hasActivity:false
+    };
+    if(!validYear||!Array.isArray(goals)) return empty;
+    let totalContributionsPaise=0;
+    let contributionCount=0;
+    let completedInYearCount=0;
+    let activeGoalsCount=0;
+    let completedGoalsCount=0;
+    const goalTotals=[];
+    const completedGoals=[];
+    for(const goal of goals){
+      if(!goal||typeof goal!=='object') continue;
+      const validAmounts=Number.isSafeInteger(goal.targetPaise)&&goal.targetPaise>0&&
+        Number.isSafeInteger(goal.savedPaise)&&goal.savedPaise>=0;
+      const isComplete=validAmounts&&goal.savedPaise>=goal.targetPaise;
+      const completedYear=isDate(goal.completedDate)?goal.completedDate.slice(0,4):null;
+      const targetYear=isDate(goal.targetDate)?goal.targetDate.slice(0,4):null;
+      let goalContributionPaise=0;
+      let goalContributionCount=0;
+      if(Array.isArray(goal.contributions)){
+        for(const entry of goal.contributions){
+          if(!entry||typeof entry!=='object') continue;
+          if(!isDate(entry.date)||entry.date.slice(0,4)!==yearText) continue;
+          if(!Number.isSafeInteger(entry.amountPaise)||entry.amountPaise<=0) continue;
+          goalContributionPaise+=entry.amountPaise;
+          goalContributionCount+=1;
+        }
+      }
+      if(goalContributionCount>0){
+        totalContributionsPaise+=goalContributionPaise;
+        contributionCount+=goalContributionCount;
+        goalTotals.push({
+          id:typeof goal.id==='string'?goal.id:'',
+          name:typeof goal.name==='string'?goal.name:'',
+          amountPaise:goalContributionPaise,
+          contributionCount:goalContributionCount
+        });
+      }
+      if(isComplete&&completedYear===yearText){
+        completedInYearCount+=1;
+        completedGoals.push({
+          id:typeof goal.id==='string'?goal.id:'',
+          name:typeof goal.name==='string'?goal.name:'',
+          completedDate:goal.completedDate
+        });
+      }
+      if(!isComplete&&(goalContributionCount>0||targetYear===yearText)){
+        activeGoalsCount+=1;
+      }else if(isComplete&&(completedYear===yearText||goalContributionCount>0||(!completedYear&&targetYear===yearText))){
+        completedGoalsCount+=1;
+      }
+    }
+    return {
+      year:yearText,
+      totalContributionsPaise,
+      contributionCount,
+      completedInYearCount,
+      activeGoalsCount,
+      completedGoalsCount,
+      goalTotals,
+      completedGoals,
+      hasActivity:contributionCount>0||completedInYearCount>0
+    };
+  }
+
   // Public API
-  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, filterRecurringTransactions, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, savingsGoalYears, yearlySavingsGoalSummary, filterRecurringTransactions, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;

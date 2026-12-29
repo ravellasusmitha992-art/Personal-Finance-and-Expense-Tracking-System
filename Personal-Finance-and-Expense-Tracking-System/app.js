@@ -10,6 +10,7 @@ let healthSelectedMonth = today.slice(0,7);
 let notificationBudgetMonth = today.slice(0,7);
 let notificationViewFilter = 'All';
 let savingsGoalSort = 'default';
+let savingsGoalSummaryYear = today.slice(0,4);
 let recurringSort = 'default';
 let reportState = {
   period: 'Monthly',
@@ -207,6 +208,7 @@ function activateFinanceUser(user){
     clearFinanceImportStatus();
     clearBudgetCopyFeedback();
     savingsGoalSort = 'default';
+    savingsGoalSummaryYear = localIsoDate().slice(0,4);
     recurringSort = 'default';
     resetFilters();
     return true;
@@ -220,6 +222,7 @@ function activateFinanceUser(user){
     clearFinanceImportStatus();
     clearBudgetCopyFeedback();
     savingsGoalSort = 'default';
+    savingsGoalSummaryYear = localIsoDate().slice(0,4);
     recurringSort = 'default';
     resetFilters();
     alert(financeDataError+' Check browser storage and existing finance data.');
@@ -822,8 +825,9 @@ function formatGoalDate(value) {
   });
 }
 
-function appendGoalSummary(container, label, value) {
+function appendGoalSummary(container, label, value, metric) {
   const card = node('div', '', 'goal-summary-card');
+  if (metric) card.dataset.metric = metric;
   card.append(node('span', label), node('strong', value));
   container.append(card);
 }
@@ -920,6 +924,68 @@ function renderSavingsDashboard(user) {
   appendGoalSummary(summary, 'Total remaining', money(totalRemaining));
   appendGoalSummary(summary, 'Completed goals', String(completed));
 
+  const currentYear = localIsoDate().slice(0, 4);
+  const availableYears = FinanceUtils.savingsGoalYears(goals, currentYear);
+  if (!availableYears.includes(savingsGoalSummaryYear)) {
+    savingsGoalSummaryYear = availableYears[0] || currentYear;
+  }
+  const yearlySection = node('section', '', 'goal-yearly-summary');
+  yearlySection.id = 'goal-yearly-summary';
+  const yearlyHeading = node('div', '', 'goal-yearly-heading');
+  yearlyHeading.append(node('h2', 'Yearly summary'));
+  const yearLabel = document.createElement('label');
+  yearLabel.htmlFor = 'goal-summary-year';
+  yearLabel.textContent = 'Year';
+  const yearSelect = document.createElement('select');
+  yearSelect.id = 'goal-summary-year';
+  yearSelect.setAttribute('aria-label', 'Select calendar year for savings goal summary');
+  availableYears.forEach(year => yearSelect.add(new Option(year, year)));
+  yearSelect.value = savingsGoalSummaryYear;
+  yearSelect.disabled = Boolean(loadError);
+  yearLabel.append(yearSelect);
+  yearlyHeading.append(yearLabel);
+  const yearlyBody = node('div', '', 'goal-yearly-body');
+  yearlyBody.id = 'goal-yearly-body';
+  yearlySection.append(yearlyHeading, yearlyBody);
+
+  function renderYearlySummary() {
+    yearlyBody.replaceChildren();
+    if (loadError) return;
+    const yearly = FinanceUtils.yearlySavingsGoalSummary(goals, savingsGoalSummaryYear);
+    const metrics = node('div', '', 'goal-summary');
+    metrics.id = 'goal-yearly-metrics';
+    appendGoalSummary(metrics, 'Contributions recorded', money(yearly.totalContributionsPaise), 'contributions');
+    appendGoalSummary(metrics, 'Completed in ' + yearly.year, String(yearly.completedInYearCount), 'completed-in-year');
+    appendGoalSummary(metrics, 'Active goals', String(yearly.activeGoalsCount), 'active-goals');
+    appendGoalSummary(metrics, 'Completed goals', String(yearly.completedGoalsCount), 'completed-goals');
+    yearlyBody.append(metrics);
+    if (!yearly.hasActivity) {
+      const empty = node('div', '', 'goal-empty');
+      empty.id = 'goal-yearly-empty';
+      empty.append(
+        node('p', 'No savings contributions or completed goals were recorded in ' + yearly.year + '.'),
+        node('p', 'Only recorded dated contributions and completion dates are included in yearly totals.')
+      );
+      yearlyBody.append(empty);
+      return;
+    }
+    if (yearly.goalTotals.length) {
+      const breakdown = node('ul', '', 'goal-yearly-breakdown');
+      breakdown.id = 'goal-yearly-breakdown';
+      yearly.goalTotals.forEach(entry => {
+        const item = node('li');
+        item.append(
+          node('strong', entry.name || 'Savings goal'),
+          node('span', money(entry.amountPaise) + ' · ' + entry.contributionCount +
+            (entry.contributionCount === 1 ? ' contribution' : ' contributions'))
+        );
+        breakdown.append(item);
+      });
+      yearlyBody.append(breakdown);
+    }
+  }
+  renderYearlySummary();
+
   const sortBar = node('div', '', 'goal-sort-bar');
   const sortLabel = document.createElement('label');
   sortLabel.htmlFor = 'goal-sort';
@@ -986,8 +1052,12 @@ function renderSavingsDashboard(user) {
     }
   }
   renderGoalList();
-  section.append(heading, summary, sortBar, feedback, activeHeading, list, completedSection);
+  section.append(heading, summary, yearlySection, sortBar, feedback, activeHeading, list, completedSection);
 
+  yearSelect.addEventListener('change', () => {
+    savingsGoalSummaryYear = yearSelect.value;
+    renderYearlySummary();
+  });
   sortSelect.addEventListener('change', () => {
     savingsGoalSort = sortSelect.value;
     renderGoalList();
@@ -3823,6 +3893,7 @@ function logout() {
   clearFinanceImportStatus();
   clearBudgetCopyFeedback();
   savingsGoalSort = 'default';
+  savingsGoalSummaryYear = localIsoDate().slice(0,4);
   recurringSort = 'default';
   if($('budget-copy-dialog').open) $('budget-copy-dialog').close();
   pendingLoginMessage = 'You have been logged out.';
