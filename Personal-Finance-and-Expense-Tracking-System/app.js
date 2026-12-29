@@ -10,6 +10,7 @@ let healthSelectedMonth = today.slice(0,7);
 let notificationBudgetMonth = today.slice(0,7);
 let notificationViewFilter = 'All';
 let savingsGoalSort = 'default';
+let recurringSort = 'default';
 let reportState = {
   period: 'Monthly',
   year: Number(today.slice(0,4)),
@@ -206,6 +207,7 @@ function activateFinanceUser(user){
     clearFinanceImportStatus();
     clearBudgetCopyFeedback();
     savingsGoalSort = 'default';
+    recurringSort = 'default';
     resetFilters();
     return true;
   }catch(error){
@@ -218,6 +220,7 @@ function activateFinanceUser(user){
     clearFinanceImportStatus();
     clearBudgetCopyFeedback();
     savingsGoalSort = 'default';
+    recurringSort = 'default';
     resetFilters();
     alert(financeDataError+' Check browser storage and existing finance data.');
     return false;
@@ -1789,7 +1792,16 @@ function renderRecurringDashboard(user) {
   statusFilter.setAttribute('aria-label', 'Filter recurring transactions by status');
   [['All statuses', 'All'], ['Active', 'Active'], ['Paused', 'Paused'], ['Ended', 'Ended']]
     .forEach(([label, value]) => statusFilter.add(new Option(label, value)));
-  filters.append(search, categoryFilter, statusFilter);
+  const sortSelect = document.createElement('select');
+  sortSelect.id = 'recurring-sort';
+  sortSelect.setAttribute('aria-label', 'Sort recurring transactions by next due date');
+  [
+    ['Default', 'default'],
+    ['Next Due: Earliest First', 'next-due-asc'],
+    ['Next Due: Latest First', 'next-due-desc']
+  ].forEach(([label, value]) => sortSelect.add(new Option(label, value)));
+  sortSelect.value = recurringSort;
+  filters.append(search, categoryFilter, statusFilter, sortSelect);
 
   const feedback = node('p', loadError, 'recurring-feedback');
   feedback.id = 'recurring-feedback';
@@ -1803,12 +1815,13 @@ function renderRecurringDashboard(user) {
     const term = search.value.trim().toLowerCase();
     const selectedCategory = categoryFilter.value;
     const selectedStatus = statusFilter.value;
-    const filtered = schedules
-      .filter(schedule => (schedule.title + ' ' + schedule.description).toLowerCase().includes(term))
-      .filter(schedule => selectedCategory === 'All' || schedule.category === selectedCategory)
-      .filter(schedule => selectedStatus === 'All' || recurringStatus(schedule) === selectedStatus)
-      .sort((a, b) => (a.nextDueDate || '9999-12-31').localeCompare(b.nextDueDate || '9999-12-31') ||
-        a.title.localeCompare(b.title));
+    const filtered = FinanceUtils.sortRecurringTransactions(
+      schedules
+        .filter(schedule => (schedule.title + ' ' + schedule.description).toLowerCase().includes(term))
+        .filter(schedule => selectedCategory === 'All' || schedule.category === selectedCategory)
+        .filter(schedule => selectedStatus === 'All' || recurringStatus(schedule) === selectedStatus),
+      recurringSort
+    );
     list.replaceChildren();
     if (!schedules.length && !loadError) {
       const empty = node('div', '', 'recurring-empty');
@@ -1827,6 +1840,10 @@ function renderRecurringDashboard(user) {
   search.addEventListener('input', renderList);
   categoryFilter.addEventListener('change', renderList);
   statusFilter.addEventListener('change', renderList);
+  sortSelect.addEventListener('change', () => {
+    recurringSort = sortSelect.value;
+    renderList();
+  });
   list.addEventListener('click', event => {
     const button = event.target.closest('button[data-action]');
     if (!button || data !== personal || !writable) return;
@@ -3786,6 +3803,7 @@ function logout() {
   clearFinanceImportStatus();
   clearBudgetCopyFeedback();
   savingsGoalSort = 'default';
+  recurringSort = 'default';
   if($('budget-copy-dialog').open) $('budget-copy-dialog').close();
   pendingLoginMessage = 'You have been logged out.';
   pendingLoginSuccess = true;

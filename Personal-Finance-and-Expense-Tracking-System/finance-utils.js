@@ -526,7 +526,29 @@ const FinanceUtils = (() => {
     return [header,...records];
   }
 
+  function sortRecurringTransactions(schedules,sort='default'){
+    if(!Array.isArray(schedules)) return [];
+    const compareNullable=(a,b,direction)=>{
+      if(a===null&&b===null) return 0;
+      if(a===null) return 1;
+      if(b===null) return -1;
+      return direction*(a<b?-1:a>b?1:0);
+    };
+    const comparators={
+      'default':(a,b)=>compareNullable(a.dueDate,b.dueDate,1)||a.title.localeCompare(b.title),
+      'next-due-asc':(a,b)=>compareNullable(a.dueDate,b.dueDate,1),
+      'next-due-desc':(a,b)=>compareNullable(a.dueDate,b.dueDate,-1)
+    };
+    const compare=Object.hasOwn(comparators,sort)?comparators[sort]:comparators.default;
+    return schedules.map((schedule,index)=>{
+      const isObj=schedule!==null&&typeof schedule==='object';
+      const dueDate=isObj&&isDate(schedule.nextDueDate)?schedule.nextDueDate:null;
+      const title=isObj&&typeof schedule.title==='string'?schedule.title:'';
+      return {schedule,index,dueDate,title};
+    }).sort((a,b)=>compare(a,b)||a.index-b.index).map(entry=>entry.schedule);
+  }
+
   // Public API
-  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
