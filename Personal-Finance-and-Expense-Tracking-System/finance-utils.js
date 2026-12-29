@@ -826,7 +826,73 @@ const FinanceUtils = (() => {
       .sort((a,b)=>b.date.localeCompare(a.date)||b.value-a.value||a.normalizedNote.localeCompare(b.normalizedNote));
   }
 
+  function monthlyCashFlowCalendar(rows,month){
+    if(!isMonth(month)){
+      return {
+        month:'',
+        firstWeekday:0,
+        daysInMonth:0,
+        trailingEmptyCells:0,
+        totals:{income:0,expenses:0,net:0,count:0},
+        days:[],
+        hasTransactions:false
+      };
+    }
+    const [year,monthNumber]=month.split('-').map(Number);
+    const firstWeekday=new Date(Date.UTC(year,monthNumber-1,1)).getUTCDay();
+    const daysInMonth=new Date(Date.UTC(year,monthNumber,0)).getUTCDate();
+    const trailingEmptyCells=(7-((firstWeekday+daysInMonth)%7))%7;
+    const prefix=month+'-';
+    const monthRows=[];
+    const byDate=new Map();
+    if(Array.isArray(rows)){
+      for(const row of rows){
+        if(!row||typeof row!=='object'||Array.isArray(row)) continue;
+        if(!isDate(row.date)||!row.date.startsWith(prefix)) continue;
+        if(row.type!=='Income'&&row.type!=='Expense') continue;
+        if(!Number.isSafeInteger(row.value)||row.value<0) continue;
+        monthRows.push(row);
+        if(!byDate.has(row.date)) byDate.set(row.date,[]);
+        byDate.get(row.date).push(row);
+      }
+    }
+    const totals=transactionTotals(monthRows);
+    const days=[];
+    for(let day=1;day<=daysInMonth;day++){
+      const date=prefix+String(day).padStart(2,'0');
+      const transactions=byDate.get(date)||[];
+      const dayTotals=transactionTotals(transactions);
+      const kind=dayTotals.income>0&&dayTotals.expenses>0
+        ? 'both'
+        : dayTotals.income>0
+          ? 'income'
+          : dayTotals.expenses>0
+            ? 'expense'
+            : 'none';
+      days.push({
+        day,
+        date,
+        weekday:(firstWeekday+day-1)%7,
+        income:dayTotals.income,
+        expenses:dayTotals.expenses,
+        net:dayTotals.net,
+        count:dayTotals.count,
+        kind,
+        transactions
+      });
+    }
+    return {
+      month,
+      firstWeekday,
+      daysInMonth,
+      trailingEmptyCells,
+      totals,
+      days,
+      hasTransactions:monthRows.length>0
+    };
+  }
+
   // Public API
-  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, findDuplicateTransactions, formatStorageSize, estimateAccountStorage, savingsGoalYears, yearlySavingsGoalSummary, filterRecurringTransactions, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, monthlyCashFlowCalendar, findDuplicateTransactions, formatStorageSize, estimateAccountStorage, savingsGoalYears, yearlySavingsGoalSummary, filterRecurringTransactions, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;

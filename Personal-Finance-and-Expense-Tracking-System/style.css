@@ -876,3 +876,52 @@ table{color:var(--text-primary)}
   .duplicate-compare{grid-template-columns:1fr}
   .duplicate-card .delete-duplicate,.duplicate-group-header button{width:100%}
 }
+
+.cash-flow-calendar-section{margin-top:18px;padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:0 4px 12px var(--shadow-card)}
+.calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.calendar-heading h2{margin:0}
+.calendar-month-label{display:block;margin-top:3px;color:var(--text-muted);font-size:13px;font-weight:600}
+.calendar-nav{display:flex;gap:8px}
+.calendar-nav button{padding:7px 13px;font-size:18px;line-height:1}
+.calendar-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:var(--surface-muted)}
+.calendar-summary span{display:block;color:var(--text-muted);font-size:12px}
+.calendar-summary strong{display:block;margin-top:4px;font-size:17px;font-variant-numeric:tabular-nums}
+.calendar-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:6px;text-align:center;color:var(--text-muted);font-size:12px;font-weight:600}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.calendar-cell{min-height:76px;min-width:0;padding:8px;border:1px solid var(--border);border-radius:11px;background:var(--surface);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;text-align:left}
+.calendar-cell.empty{background:transparent;border-color:transparent;min-height:0}
+.calendar-cell.day{cursor:pointer;color:var(--text-primary)}
+.calendar-cell.day:hover{border-color:var(--indigo)}
+.calendar-cell.day.kind-income{background:var(--green-soft);border-color:color-mix(in srgb,var(--green) 35%,var(--border))}
+.calendar-cell.day.kind-expense{background:var(--red-soft,rgba(220,38,38,.09));border-color:color-mix(in srgb,var(--red) 35%,var(--border))}
+.calendar-cell.day.kind-both{background:var(--amber-soft);border-color:color-mix(in srgb,var(--amber-dark) 35%,var(--border))}
+.calendar-cell.day.is-selected{outline:2px solid var(--indigo);outline-offset:1px}
+.calendar-day-number{font-size:13px;font-weight:700}
+.calendar-amount{font-size:11px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.calendar-amount.income{color:var(--green);font-weight:600}
+.calendar-amount.expense{color:var(--red);font-weight:600}
+.calendar-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;color:var(--text-muted);font-size:12px}
+.calendar-legend span{display:inline-flex;align-items:center;gap:6px}
+.calendar-dot{width:10px;height:10px;border-radius:999px;display:inline-block}
+.calendar-dot.income{background:var(--green)}
+.calendar-dot.expense{background:var(--red)}
+.calendar-dot.both{background:var(--amber-dark)}
+.calendar-day-details{margin-top:16px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-muted)}
+.calendar-day-details h3{margin:0 0 8px;font-size:15px}
+.calendar-day-totals{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.calendar-day-transactions{margin:0;padding:0;list-style:none}
+.calendar-day-transactions li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--border);font-size:13px}
+.calendar-day-transactions li small{display:block;color:var(--text-muted);font-size:12px}
+.calendar-day-transactions li b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cash-flow-calendar-section button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+@media(max-width:640px){
+  .cash-flow-calendar-section{padding:14px}
+  .calendar-summary{grid-template-columns:1fr;gap:8px}
+  .calendar-weekdays,.calendar-grid{gap:4px}
+  .calendar-cell{min-height:54px;padding:5px}
+  .calendar-amount{font-size:10px}
+}
+@media(max-width:440px){
+  .calendar-amount{display:none}
+  .calendar-cell.day{align-items:center;justify-content:center;min-height:42px}
+}

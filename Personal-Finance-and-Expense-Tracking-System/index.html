@@ -118,6 +118,36 @@
 </nav></section>
 <section><h2>Spending by category</h2><div id="ring"><b id="count"></b></div><div id="legend"></div></section>
 </div>
+<section id="cash-flow-calendar-section" class="cash-flow-calendar-section" aria-labelledby="cash-flow-calendar-heading">
+<nav class="calendar-heading">
+<div>
+<h2 id="cash-flow-calendar-heading">Monthly cash flow calendar</h2>
+<span id="calendar-month-label" class="calendar-month-label"></span>
+</div>
+<div class="calendar-nav">
+<button id="calendar-prev-month" type="button" aria-label="Previous calendar month">‹</button>
+<button id="calendar-next-month" type="button" aria-label="Next calendar month">›</button>
+</div>
+</nav>
+<div class="calendar-summary" role="group" aria-label="Monthly cash flow totals">
+<div><span>Monthly income</span><strong id="calendar-income" class="green">₹0</strong></div>
+<div><span>Monthly expenses</span><strong id="calendar-expenses" class="red">₹0</strong></div>
+<div><span>Net cash flow</span><strong id="calendar-net">₹0</strong></div>
+</div>
+<div class="calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+<div id="calendar-grid" class="calendar-grid" role="grid" aria-label="Cash flow calendar days"></div>
+<p id="calendar-empty" class="empty" hidden>No transactions recorded for this month.</p>
+<div class="calendar-legend" aria-hidden="true">
+<span><i class="calendar-dot income"></i>Income</span>
+<span><i class="calendar-dot expense"></i>Expenses</span>
+<span><i class="calendar-dot both"></i>Income &amp; expenses</span>
+</div>
+<div id="calendar-day-details" class="calendar-day-details" aria-live="polite" hidden>
+<h3 id="calendar-day-heading"></h3>
+<div id="calendar-day-totals" class="calendar-day-totals"></div>
+<ul id="calendar-day-transactions" class="calendar-day-transactions"></ul>
+</div>
+</section>
 <section id="duplicate-transactions-section" class="duplicate-transactions-section" aria-labelledby="duplicate-transactions-heading">
 <nav class="duplicate-heading">
 <div>
