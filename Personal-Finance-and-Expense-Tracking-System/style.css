@@ -847,3 +847,32 @@ table{color:var(--text-primary)}
   .storage-usage-heading button{width:100%}
   .storage-usage-breakdown{grid-template-columns:1fr}
 }
+
+.duplicate-transactions-section{margin-top:18px;padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:0 4px 12px var(--shadow-card)}
+.duplicate-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+.duplicate-heading h2{margin:0}
+.duplicate-note{margin:4px 0 0;color:var(--text-muted);font-size:13px}
+.duplicate-count{flex:none;padding:5px 10px;border-radius:999px;background:var(--amber-soft);color:var(--amber-dark);font-size:12px;font-weight:600}
+.duplicate-feedback{margin:0 0 12px;color:var(--green);font-size:13px}
+.duplicate-groups{display:grid;gap:14px}
+.duplicate-group{padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--surface-muted)}
+.duplicate-group-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.duplicate-group-title strong{display:block;font-size:14px;color:var(--text-primary)}
+.duplicate-group-title small{display:block;margin-top:2px;color:var(--text-muted);font-size:12px}
+.duplicate-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.duplicate-card{min-width:0;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.duplicate-card-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.duplicate-item-label{font-size:13px;font-weight:600;color:var(--text-primary)}
+.duplicate-badge{padding:3px 8px;border-radius:999px;background:var(--indigo-soft);color:var(--indigo);font-size:11px;font-weight:600}
+.duplicate-details{margin:0 0 12px;display:grid;gap:6px}
+.duplicate-details>div{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.duplicate-details dt{color:var(--text-muted)}
+.duplicate-details dd{margin:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.duplicate-card .delete-duplicate{color:var(--red)}
+.duplicate-transactions-section button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+@media(max-width:520px){
+  .duplicate-transactions-section{padding:16px}
+  .duplicate-heading,.duplicate-group-header{align-items:flex-start;flex-direction:column}
+  .duplicate-compare{grid-template-columns:1fr}
+  .duplicate-card .delete-duplicate,.duplicate-group-header button{width:100%}
+}

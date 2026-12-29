@@ -792,7 +792,41 @@ const FinanceUtils = (() => {
     };
   }
 
+  function findDuplicateTransactions(rows,dismissedKeys){
+    if(!Array.isArray(rows)) return [];
+    const dismissed=dismissedKeys instanceof Set
+      ? dismissedKeys
+      : new Set(Array.isArray(dismissedKeys)?dismissedKeys:[]);
+    const normalizeText=value=>typeof value==='string'?value.trim().replace(/\s+/g,' ').toLocaleLowerCase():'';
+    const buckets=new Map();
+    for(let index=0;index<rows.length;index++){
+      const row=rows[index];
+      if(!row||typeof row!=='object'||Array.isArray(row)) continue;
+      if(!isDate(row.date)) continue;
+      if(!Number.isSafeInteger(row.value)||row.value<=0) continue;
+      const groupNormalized=normalizeText(row.group);
+      const noteNormalized=normalizeText(row.note);
+      if(!groupNormalized||!noteNormalized) continue;
+      const key=JSON.stringify([row.date,row.value,groupNormalized,noteNormalized]);
+      if(dismissed.has(key)) continue;
+      if(!buckets.has(key)){
+        buckets.set(key,{
+          key,
+          date:row.date,
+          value:row.value,
+          group:row.group.trim(),
+          normalizedNote:noteNormalized,
+          items:[]
+        });
+      }
+      buckets.get(key).items.push({row,index});
+    }
+    return [...buckets.values()]
+      .filter(entry=>entry.items.length>=2)
+      .sort((a,b)=>b.date.localeCompare(a.date)||b.value-a.value||a.normalizedNote.localeCompare(b.normalizedNote));
+  }
+
   // Public API
-  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, formatStorageSize, estimateAccountStorage, savingsGoalYears, yearlySavingsGoalSummary, filterRecurringTransactions, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, findDuplicateTransactions, formatStorageSize, estimateAccountStorage, savingsGoalYears, yearlySavingsGoalSummary, filterRecurringTransactions, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;

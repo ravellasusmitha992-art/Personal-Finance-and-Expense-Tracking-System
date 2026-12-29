@@ -12,6 +12,7 @@ let notificationViewFilter = 'All';
 let savingsGoalSort = 'default';
 let savingsGoalSummaryYear = today.slice(0,4);
 let recurringSort = 'default';
+let dismissedDuplicateGroups = new Set();
 let reportState = {
   period: 'Monthly',
   year: Number(today.slice(0,4)),
@@ -155,6 +156,98 @@ function render(){
     row.append(info,node('b',(credit?'+':'−')+money(r.value),credit?'green':''),edit,duplicate);
     $('list').append(row);
   }
+  renderDuplicateTransactions();
+}
+function clearDuplicateFeedback(){
+  const feedback=$('duplicate-feedback');
+  if(!feedback) return;
+  feedback.textContent='';
+  feedback.hidden=true;
+}
+function setDuplicateFeedback(message){
+  const feedback=$('duplicate-feedback');
+  if(!feedback) return;
+  feedback.textContent=message;
+  feedback.hidden=!message;
+}
+function renderDuplicateTransactions(){
+  const container=$('duplicate-groups');
+  const countEl=$('duplicate-count');
+  if(!container||!countEl) return;
+  const groupsFound=FinanceUtils.findDuplicateTransactions(data.rows,dismissedDuplicateGroups);
+  countEl.textContent=groupsFound.length+' '+(groupsFound.length===1?'group':'groups');
+  container.replaceChildren();
+  if(!groupsFound.length){
+    container.append(node('p','No potential duplicate transactions found.','empty'));
+    return;
+  }
+  for(const group of groupsFound){
+    const article=node('article','','duplicate-group');
+    article.dataset.duplicateKey=group.key;
+    const header=node('div','','duplicate-group-header');
+    const title=node('div','','duplicate-group-title');
+    title.append(
+      node('strong','Potential duplicate · '+group.date+' · '+group.group+' · '+money(group.value)),
+      node('small',group.items.length+' matching transactions · review before making changes')
+    );
+    const keepButton=node('button','Keep both');
+    keepButton.type='button';
+    keepButton.dataset.action='keep-both';
+    keepButton.setAttribute('aria-label','Keep all potential duplicate transactions for '+group.items[0].row.note+' on '+group.date);
+    keepButton.onclick=()=>{
+      dismissedDuplicateGroups.add(group.key);
+      setDuplicateFeedback('Kept both transactions. This group was dismissed from review.');
+      renderDuplicateTransactions();
+    };
+    header.append(title,keepButton);
+
+    const compare=node('div','','duplicate-compare');
+    group.items.forEach(({row},pos)=>{
+      const card=node('div','','duplicate-card');
+      const cardHeading=node('div','','duplicate-card-heading');
+      cardHeading.append(node('span','Transaction '+(pos+1),'duplicate-item-label'));
+      if(row.recurringTransactionId||row.occurrenceId){
+        cardHeading.append(node('span','Recurring','duplicate-badge'));
+      }
+      const credit=row.type==='Income';
+      const details=node('dl','','duplicate-details');
+      [
+        ['Description',row.note],
+        ['Date',row.date],
+        ['Category',row.group],
+        ['Type',row.type==='Income'||row.type==='Expense'?row.type:'Unknown'],
+        ['Amount',(credit?'+':'−')+money(row.value)]
+      ].forEach(([label,value])=>{
+        const pair=node('div');
+        pair.append(node('dt',label),node('dd',String(value)));
+        details.append(pair);
+      });
+      if(typeof row.description==='string'&&row.description.trim()){
+        const extra=node('div');
+        extra.append(node('dt','Notes'),node('dd',row.description.trim()));
+        details.append(extra);
+      }
+      const deleteButton=node('button','Delete','delete-duplicate');
+      deleteButton.type='button';
+      deleteButton.dataset.action='delete-duplicate';
+      deleteButton.setAttribute('aria-label','Delete potential duplicate '+row.note+' on '+row.date+' (Transaction '+(pos+1)+')');
+      deleteButton.onclick=()=>{
+        const confirmed=confirm(
+          'Delete this potential duplicate transaction ("'+row.note+'" on '+row.date+' for '+money(row.value)+')? The other transaction will be kept.'
+        );
+        if(!confirmed) return;
+        const nextRows=data.rows.filter(item=>item!==row);
+        if(save({...data,rows:nextRows},[row.date.slice(0,7)])){
+          setDuplicateFeedback('Selected duplicate deleted.');
+          render();
+        }
+      };
+      card.append(cardHeading,details,deleteButton);
+      compare.append(card);
+    });
+    article.append(header,compare);
+    container.append(article);
+  }
 }
 function resetFilters(){
   transactionPage=1;
@@ -207,6 +300,8 @@ function activateFinanceUser(user){
     document.querySelector('footer').textContent='Personal Finance and Expense Tracking System · Saved in this browser';
     clearFinanceImportStatus();
     clearBudgetCopyFeedback();
+    clearDuplicateFeedback();
+    dismissedDuplicateGroups = new Set();
     savingsGoalSort = 'default';
     savingsGoalSummaryYear = localIsoDate().slice(0,4);
     recurringSort = 'default';
@@ -221,6 +316,8 @@ function activateFinanceUser(user){
     writable=false;
     clearFinanceImportStatus();
     clearBudgetCopyFeedback();
+    clearDuplicateFeedback();
+    dismissedDuplicateGroups = new Set();
     savingsGoalSort = 'default';
     savingsGoalSummaryYear = localIsoDate().slice(0,4);
     recurringSort = 'default';
@@ -3965,6 +4062,8 @@ function logout() {
   financeDataError='';
   clearFinanceImportStatus();
   clearBudgetCopyFeedback();
+  clearDuplicateFeedback();
+  dismissedDuplicateGroups = new Set();
   clearStorageUsage();
   savingsGoalSort = 'default';
   savingsGoalSummaryYear = localIsoDate().slice(0,4);
