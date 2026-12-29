@@ -13,6 +13,7 @@ let savingsGoalSort = 'default';
 let savingsGoalSummaryYear = today.slice(0,4);
 let recurringSort = 'default';
 let dismissedDuplicateGroups = new Set();
+let calendarSelectedDate = null;
 let reportState = {
   period: 'Monthly',
   year: Number(today.slice(0,4)),
@@ -157,6 +158,117 @@ function render(){
     $('list').append(row);
   }
   renderDuplicateTransactions();
+  renderCashFlowCalendar(month);
+}
+function clearCalendarSelection(){
+  calendarSelectedDate=null;
+  const details=$('calendar-day-details');
+  if(details) details.hidden=true;
+}
+function formatCalendarMonthLabel(month){
+  const [year,number]=month.split('-').map(Number);
+  return new Date(Date.UTC(year,number-1,1)).toLocaleDateString('en-IN',{
+    month:'long',
+    year:'numeric',
+    timeZone:'UTC'
+  });
+}
+function renderCashFlowCalendar(month){
+  const grid=$('calendar-grid');
+  const label=$('calendar-month-label');
+  const incomeEl=$('calendar-income');
+  const expensesEl=$('calendar-expenses');
+  const netEl=$('calendar-net');
+  const emptyEl=$('calendar-empty');
+  const details=$('calendar-day-details');
+  const dayHeading=$('calendar-day-heading');
+  const dayTotals=$('calendar-day-totals');
+  const dayList=$('calendar-day-transactions');
+  if(!grid||!label||!incomeEl||!expensesEl||!netEl||!emptyEl||!details) return;
+  const calendar=FinanceUtils.monthlyCashFlowCalendar(data.rows,month);
+  if(!calendar.month){
+    grid.replaceChildren();
+    details.hidden=true;
+    return;
+  }
+  if(calendarSelectedDate&&!calendarSelectedDate.startsWith(calendar.month+'-')){
+    calendarSelectedDate=null;
+  }
+  label.textContent=formatCalendarMonthLabel(calendar.month);
+  const prevButton=$('calendar-prev-month');
+  const nextButton=$('calendar-next-month');
+  if(prevButton) prevButton.disabled=!FinanceUtils.shiftMonth(calendar.month,-1);
+  if(nextButton) nextButton.disabled=!FinanceUtils.shiftMonth(calendar.month,1);
+
+  incomeEl.textContent=money(calendar.totals.income);
+  expensesEl.textContent=money(calendar.totals.expenses);
+  netEl.textContent=(calendar.totals.net>0?'+':calendar.totals.net<0?'−':'')+money(Math.abs(calendar.totals.net));
+  netEl.className=calendar.totals.net<0?'red':calendar.totals.net>0?'green':'';
+
+  grid.replaceChildren();
+  for(let i=0;i<calendar.firstWeekday;i++){
+    const spacer=node('div','','calendar-cell empty');
+    spacer.setAttribute('aria-hidden','true');
+    grid.append(spacer);
+  }
+  for(const entry of calendar.days){
+    const selected=calendarSelectedDate===entry.date;
+    const cell=node('button','','calendar-cell day kind-'+entry.kind+(selected?' is-selected':''));
+    cell.type='button';
+    cell.dataset.date=entry.date;
+    cell.setAttribute('aria-pressed',String(selected));
+    cell.setAttribute(
+      'aria-label',
+      entry.date+': income '+money(entry.income)+', expenses '+money(entry.expenses)+
+        (entry.count?', '+entry.count+(entry.count===1?' transaction':' transactions'):', no transactions')
+    );
+    cell.append(node('strong',String(entry.day),'calendar-day-number'));
+    if(entry.income>0) cell.append(node('span','+'+money(entry.income),'calendar-amount income'));
+    if(entry.expenses>0) cell.append(node('span','−'+money(entry.expenses),'calendar-amount expense'));
+    cell.onclick=()=>{
+      calendarSelectedDate=entry.date;
+      renderCashFlowCalendar(calendar.month);
+    };
+    grid.append(cell);
+  }
+  for(let i=0;i<calendar.trailingEmptyCells;i++){
+    const spacer=node('div','','calendar-cell empty');
+    spacer.setAttribute('aria-hidden','true');
+    grid.append(spacer);
+  }
+  emptyEl.hidden=calendar.hasTransactions;
+
+  const selectedEntry=calendarSelectedDate
+    ? calendar.days.find(entry=>entry.date===calendarSelectedDate)
+    : null;
+  if(!selectedEntry){
+    details.hidden=true;
+    return;
+  }
+  details.hidden=false;
+  if(dayHeading) dayHeading.textContent=selectedEntry.date;
+  if(dayTotals){
+    dayTotals.replaceChildren(
+      node('span','Income: '+money(selectedEntry.income),'green'),
+      node('span','Expenses: '+money(selectedEntry.expenses),'red'),
+      node('span','Net: '+(selectedEntry.net>0?'+':selectedEntry.net<0?'−':'')+money(Math.abs(selectedEntry.net)))
+    );
+  }
+  if(dayList){
+    dayList.replaceChildren();
+    if(!selectedEntry.transactions.length){
+      dayList.append(node('li','No transactions on this date.','empty'));
+    }else{
+      for(const row of selectedEntry.transactions){
+        const item=node('li');
+        const info=node('div');
+        info.append(node('strong',row.note),node('small',row.group+' · '+row.type));
+        const credit=row.type==='Income';
+        item.append(info,node('b',(credit?'+':'−')+money(row.value),credit?'green':'red'));
+        dayList.append(item);
+      }
+    }
+  }
 }
 function clearDuplicateFeedback(){
   const feedback=$('duplicate-feedback');
@@ -302,6 +414,7 @@ function activateFinanceUser(user){
     clearBudgetCopyFeedback();
     clearDuplicateFeedback();
     dismissedDuplicateGroups = new Set();
+    clearCalendarSelection();
     savingsGoalSort = 'default';
     savingsGoalSummaryYear = localIsoDate().slice(0,4);
     recurringSort = 'default';
@@ -318,6 +431,7 @@ function activateFinanceUser(user){
     clearBudgetCopyFeedback();
     clearDuplicateFeedback();
     dismissedDuplicateGroups = new Set();
+    clearCalendarSelection();
     savingsGoalSort = 'default';
     savingsGoalSummaryYear = localIsoDate().slice(0,4);
     recurringSort = 'default';
@@ -760,6 +874,8 @@ function selectOverviewMonth(month){
 }
 $('previous-month').onclick=()=>selectOverviewMonth(FinanceUtils.shiftMonth($('month').value,-1));
 $('next-month').onclick=()=>selectOverviewMonth(FinanceUtils.shiftMonth($('month').value,1));
+if($('calendar-prev-month')) $('calendar-prev-month').onclick=()=>selectOverviewMonth(FinanceUtils.shiftMonth($('month').value,-1));
+if($('calendar-next-month')) $('calendar-next-month').onclick=()=>selectOverviewMonth(FinanceUtils.shiftMonth($('month').value,1));
 $('current-month').onclick=()=>selectOverviewMonth(localIsoDate().slice(0,7));
 $('month').onchange=()=>{
   if(!FinanceUtils.isMonth($('month').value)) $('month').value=localIsoDate().slice(0,7);
@@ -4064,6 +4180,7 @@ function logout() {
   clearBudgetCopyFeedback();
   clearDuplicateFeedback();
   dismissedDuplicateGroups = new Set();
+  clearCalendarSelection();
   clearStorageUsage();
   savingsGoalSort = 'default';
   savingsGoalSummaryYear = localIsoDate().slice(0,4);
