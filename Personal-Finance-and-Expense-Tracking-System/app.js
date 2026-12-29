@@ -1779,8 +1779,8 @@ function renderRecurringDashboard(user) {
   const search = document.createElement('input');
   search.type = 'search';
   search.id = 'recurring-search';
-  search.placeholder = 'Search title or description';
-  search.setAttribute('aria-label', 'Search recurring transactions');
+  search.placeholder = 'Search title, category, or details';
+  search.setAttribute('aria-label', 'Search recurring transactions by title, category, description, type, or frequency');
   const categoryFilter = document.createElement('select');
   categoryFilter.id = 'recurring-category-filter';
   categoryFilter.setAttribute('aria-label', 'Filter recurring transactions by category');
@@ -1801,7 +1801,10 @@ function renderRecurringDashboard(user) {
     ['Next Due: Latest First', 'next-due-desc']
   ].forEach(([label, value]) => sortSelect.add(new Option(label, value)));
   sortSelect.value = recurringSort;
-  filters.append(search, categoryFilter, statusFilter, sortSelect);
+  const clearFilters = node('button', 'Clear filters');
+  clearFilters.type = 'button';
+  clearFilters.id = 'recurring-clear-filters';
+  filters.append(search, categoryFilter, statusFilter, sortSelect, clearFilters);
 
   const feedback = node('p', loadError, 'recurring-feedback');
   feedback.id = 'recurring-feedback';
@@ -1812,16 +1815,16 @@ function renderRecurringDashboard(user) {
   list.id = 'recurring-list';
 
   function renderList() {
-    const term = search.value.trim().toLowerCase();
+    const trimmed = search.value.trim();
     const selectedCategory = categoryFilter.value;
     const selectedStatus = statusFilter.value;
-    const filtered = FinanceUtils.sortRecurringTransactions(
-      schedules
-        .filter(schedule => (schedule.title + ' ' + schedule.description).toLowerCase().includes(term))
-        .filter(schedule => selectedCategory === 'All' || schedule.category === selectedCategory)
-        .filter(schedule => selectedStatus === 'All' || recurringStatus(schedule) === selectedStatus),
-      recurringSort
-    );
+    const filtered = FinanceUtils.filterRecurringTransactions(schedules, {
+      query: search.value,
+      category: selectedCategory,
+      status: selectedStatus,
+      sort: recurringSort,
+      getStatus: recurringStatus
+    });
     list.replaceChildren();
     if (!schedules.length && !loadError) {
       const empty = node('div', '', 'recurring-empty');
@@ -1829,7 +1832,16 @@ function renderRecurringDashboard(user) {
         node('p', 'Add a schedule to automatically record recurring income or expenses when they are due.'));
       list.append(empty);
     } else if (!filtered.length && !loadError) {
-      list.append(node('p', 'No recurring transactions match your search or filters.', 'empty'));
+      const empty = node('div', '', 'recurring-empty');
+      empty.append(node('h2', 'No matching recurring transactions'));
+      const hasFilters = selectedCategory !== 'All' || selectedStatus !== 'All';
+      const detail = trimmed && hasFilters
+        ? 'No recurring transactions match "' + trimmed + '" with the selected filters. Try a different search term or clear filters.'
+        : trimmed
+          ? 'No recurring transactions match "' + trimmed + '". Try a different search term or clear filters.'
+          : 'No recurring transactions match the selected filters. Try adjusting or clearing filters.';
+      empty.append(node('p', detail));
+      list.append(empty);
     } else {
       filtered.forEach(schedule => list.append(renderRecurringCard(schedule)));
     }
@@ -1837,6 +1849,14 @@ function renderRecurringDashboard(user) {
 
   section.append(heading, summary, upcomingPanel, filters, feedback, list);
   addButton.addEventListener('click', () => openRecurringEditor());
+  clearFilters.addEventListener('click', () => {
+    search.value = '';
+    categoryFilter.value = 'All';
+    statusFilter.value = 'All';
+    recurringSort = 'default';
+    sortSelect.value = 'default';
+    renderList();
+  });
   search.addEventListener('input', renderList);
   categoryFilter.addEventListener('change', renderList);
   statusFilter.addEventListener('change', renderList);

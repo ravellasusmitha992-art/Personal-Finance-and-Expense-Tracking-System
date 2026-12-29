@@ -548,7 +548,31 @@ const FinanceUtils = (() => {
     }).sort((a,b)=>compare(a,b)||a.index-b.index).map(entry=>entry.schedule);
   }
 
+  function filterRecurringTransactions(schedules,{query='',category='All',status='All',sort='default',getStatus}={}){
+    if(!Array.isArray(schedules)) return [];
+    const term=typeof query==='string'?query.trim().toLowerCase():String(query??'').trim().toLowerCase();
+    const statusOf=schedule=>typeof getStatus==='function'?getStatus(schedule):(schedule.status==='Paused'?'Paused':schedule.nextDueDate?'Active':'Ended');
+    const textOf=value=>typeof value==='string'?value:'';
+    const filtered=schedules.filter(schedule=>{
+      if(!schedule||typeof schedule!=='object') return false;
+      const categoryValue=textOf(schedule.category);
+      const statusValue=statusOf(schedule);
+      if(category!=='All'&&categoryValue!==category) return false;
+      if(status!=='All'&&statusValue!==status) return false;
+      if(!term) return true;
+      const haystack=[
+        textOf(schedule.title),
+        categoryValue,
+        textOf(schedule.description),
+        textOf(schedule.type),
+        textOf(schedule.frequency)
+      ].join(' ').toLowerCase();
+      return haystack.includes(term);
+    });
+    return sortRecurringTransactions(filtered,sort);
+  }
+
   // Public API
-  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, filterRecurringTransactions, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;
