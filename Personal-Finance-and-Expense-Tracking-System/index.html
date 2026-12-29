@@ -118,6 +118,17 @@
 </nav></section>
 <section><h2>Spending by category</h2><div id="ring"><b id="count"></b></div><div id="legend"></div></section>
 </div>
+<section id="duplicate-transactions-section" class="duplicate-transactions-section" aria-labelledby="duplicate-transactions-heading">
+<nav class="duplicate-heading">
+<div>
+<h2 id="duplicate-transactions-heading">Potential duplicate transactions</h2>
+<p class="duplicate-note">Transactions with matching date, amount, category, and normalized description are flagged for review. Legitimate repeated purchases may appear here—nothing is deleted automatically.</p>
+</div>
+<span id="duplicate-count" class="duplicate-count">0 groups</span>
+</nav>
+<p id="duplicate-feedback" class="duplicate-feedback" role="status" aria-live="polite" hidden></p>
+<div id="duplicate-groups" class="duplicate-groups"></div>
+</section>
 <section id="storage-usage-section" class="storage-usage-section" aria-labelledby="storage-usage-heading">
 <nav class="storage-usage-heading">
 <div>
