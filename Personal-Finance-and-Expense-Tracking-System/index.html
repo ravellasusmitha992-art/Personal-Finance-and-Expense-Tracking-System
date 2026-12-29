@@ -118,6 +118,21 @@
 </nav></section>
 <section><h2>Spending by category</h2><div id="ring"><b id="count"></b></div><div id="legend"></div></section>
 </div>
+<section id="storage-usage-section" class="storage-usage-section" aria-labelledby="storage-usage-heading">
+<nav class="storage-usage-heading">
+<div>
+<h2 id="storage-usage-heading">Storage usage</h2>
+<p id="storage-usage-note" class="storage-usage-note">Estimated from serialized UTF-8 data stored for your account; not guaranteed physical disk usage.</p>
+</div>
+<button id="refresh-storage-usage" type="button">Refresh Usage</button>
+</nav>
+<div class="storage-usage-summary">
+<span>Estimated total for this account</span>
+<strong id="storage-usage-total">0 KB</strong>
+</div>
+<p id="storage-usage-status" class="storage-usage-status" role="status" aria-live="polite" hidden></p>
+<ul id="storage-usage-breakdown" class="storage-usage-breakdown"></ul>
+</section>
 <footer>Personal Finance and Expense Tracking System · Saved in this browser</footer>
 </main>
 </div>

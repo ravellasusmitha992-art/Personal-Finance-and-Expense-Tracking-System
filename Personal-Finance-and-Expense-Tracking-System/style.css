@@ -828,3 +828,22 @@ table{color:var(--text-primary)}
 
 #previous-budget-summary{font-size:14px;color:var(--text-secondary);margin-top:12px}
 #copy-previous-budget{margin-bottom:10px}
+
+.storage-usage-section{margin-top:18px;padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:0 4px 12px var(--shadow-card)}
+.storage-usage-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+.storage-usage-heading h2{margin:0}
+.storage-usage-note{margin:4px 0 0;color:var(--text-muted);font-size:13px}
+.storage-usage-summary{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:var(--surface-muted);margin-bottom:12px}
+.storage-usage-summary span{color:var(--text-muted);font-size:13px}
+.storage-usage-summary strong{color:var(--text-primary);font-size:20px;font-variant-numeric:tabular-nums}
+.storage-usage-status{margin:0 0 12px;color:var(--text-muted);font-size:13px}
+.storage-usage-breakdown{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px}
+.storage-usage-breakdown li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--surface-muted);font-size:14px}
+.storage-usage-breakdown li span{color:var(--text-muted);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.storage-usage-section button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+@media(max-width:520px){
+  .storage-usage-section{padding:16px}
+  .storage-usage-heading,.storage-usage-summary{align-items:flex-start;flex-direction:column}
+  .storage-usage-heading button{width:100%}
+  .storage-usage-breakdown{grid-template-columns:1fr}
+}
