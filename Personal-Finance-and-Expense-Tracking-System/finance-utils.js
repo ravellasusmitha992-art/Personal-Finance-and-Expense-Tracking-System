@@ -670,7 +670,129 @@ const FinanceUtils = (() => {
     };
   }
 
+  function formatStorageSize(bytes){
+    if(!Number.isFinite(bytes)||bytes<=0) return '0 KB';
+    const kb=bytes/1024;
+    if(kb>=1024) return (kb/1024).toFixed(2)+' MB';
+    return kb.toFixed(kb<10?2:1)+' KB';
+  }
+
+  function estimateAccountStorage(storage,keys={}){
+    const byteSize=text=>{
+      if(typeof text!=='string'||!text.length) return 0;
+      if(typeof TextEncoder!=='undefined') return new TextEncoder().encode(text).byteLength;
+      return unescape(encodeURIComponent(text)).length;
+    };
+    const coreSpecs=[
+      ['transactions','Transactions'],
+      ['budgets','Budgets'],
+      ['savingsGoals','Savings goals'],
+      ['bills','Bills & subscriptions'],
+      ['recurring','Recurring schedules'],
+      ['notifications','Notifications & preferences']
+    ];
+    let available=Boolean(storage&&typeof storage.getItem==='function');
+    const readRaw=keyName=>{
+      if(!available||typeof keyName!=='string'||!keyName) return null;
+      try{
+        const value=storage.getItem(keyName);
+        return typeof value==='string'?value:null;
+      }catch{
+        available=false;
+        return null;
+      }
+    };
+    const keyMap=keys&&typeof keys==='object'?keys:{};
+    const rawFinance=readRaw(keyMap.finance);
+    const rawSavingsGoals=readRaw(keyMap.savingsGoals);
+    const rawBills=readRaw(keyMap.bills);
+    const rawRecurring=readRaw(keyMap.recurring);
+    const rawNotifications=readRaw(keyMap.notifications);
+    if(!available){
+      return {
+        available:false,
+        empty:true,
+        totalBytes:0,
+        totalFormatted:formatStorageSize(0),
+        storedKeyCount:0,
+        categories:coreSpecs.map(([id,label])=>({id,label,bytes:0,formatted:formatStorageSize(0),present:false})),
+        error:'Browser storage is unavailable in this session.'
+      };
+    }
+
+    const raws=[rawFinance,rawSavingsGoals,rawBills,rawRecurring,rawNotifications];
+    const storedKeyCount=raws.filter(value=>value!==null).length;
+    const totalBytes=raws.reduce((sum,value)=>sum+byteSize(value),0);
+
+    let transactionsBytes=0;
+    let transactionsPresent=false;
+    let budgetsBytes=0;
+    let budgetsPresent=false;
+    let otherBytes=0;
+    let otherPresent=false;
+    if(rawFinance!==null){
+      try{
+        const parsed=JSON.parse(rawFinance);
+        if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)){
+          if(Object.hasOwn(parsed,'rows')){
+            transactionsBytes=byteSize(JSON.stringify(parsed.rows));
+            transactionsPresent=true;
+          }
+          const budgetsPayload={};
+          if(Object.hasOwn(parsed,'limits')){
+            budgetsPayload.limits=parsed.limits;
+            budgetsPresent=true;
+          }
+          if(Object.hasOwn(parsed,'categoryLimits')){
+            budgetsPayload.categoryLimits=parsed.categoryLimits;
+            budgetsPresent=true;
+          }
+          if(budgetsPresent){
+            budgetsBytes=byteSize(JSON.stringify(budgetsPayload));
+          }
+          const extraPayload={};
+          for(const prop of Object.keys(parsed)){
+            if(prop!=='rows'&&prop!=='limits'&&prop!=='categoryLimits'){
+              extraPayload[prop]=parsed[prop];
+              otherPresent=true;
+            }
+          }
+          if(otherPresent){
+            otherBytes=byteSize(JSON.stringify(extraPayload));
+          }
+        }else{
+          otherBytes=byteSize(rawFinance);
+          otherPresent=true;
+        }
+      }catch{
+        otherBytes=byteSize(rawFinance);
+        otherPresent=true;
+      }
+    }
+
+    const categories=[
+      {id:'transactions',label:'Transactions',bytes:transactionsBytes,present:transactionsPresent},
+      {id:'budgets',label:'Budgets',bytes:budgetsBytes,present:budgetsPresent},
+      {id:'savingsGoals',label:'Savings goals',bytes:byteSize(rawSavingsGoals),present:rawSavingsGoals!==null},
+      {id:'bills',label:'Bills & subscriptions',bytes:byteSize(rawBills),present:rawBills!==null},
+      {id:'recurring',label:'Recurring schedules',bytes:byteSize(rawRecurring),present:rawRecurring!==null},
+      {id:'notifications',label:'Notifications & preferences',bytes:byteSize(rawNotifications),present:rawNotifications!==null}
+    ];
+    if(otherPresent&&otherBytes>0){
+      categories.push({id:'other',label:'Other financial data',bytes:otherBytes,present:true});
+    }
+    return {
+      available:true,
+      empty:storedKeyCount===0||totalBytes===0,
+      totalBytes,
+      totalFormatted:formatStorageSize(totalBytes),
+      storedKeyCount,
+      categories:categories.map(entry=>({...entry,formatted:formatStorageSize(entry.bytes)})),
+      error:''
+    };
+  }
+
   // Public API
-  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, savingsGoalYears, yearlySavingsGoalSummary, filterRecurringTransactions, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
+  return {billPaymentsCsvRows, filterBills, applyGoalCompletionDate, formatStorageSize, estimateAccountStorage, savingsGoalYears, yearlySavingsGoalSummary, filterRecurringTransactions, sortRecurringTransactions, sortSavingsGoals, planPreviousBudgetCopy, previousBudgetOffer, financeExport, parseFinanceJson, planFinanceJsonImport, planTransactionImport, parseTransactionCsv, parseCsvRows, amountRange, withinAmount, snapshotMatches, transactionDraft, shiftMonth, transactionTotals, paginate, filterTransactions, validFinanceData, csvCell, csvText, isDate, isMonth, parsePaise, validateTransaction, };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FinanceUtils;

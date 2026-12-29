@@ -3547,6 +3547,78 @@ function renderReportsDashboard(user) {
   return section;
 }
 
+function clearStorageUsage() {
+  const total = $('storage-usage-total');
+  const status = $('storage-usage-status');
+  const breakdown = $('storage-usage-breakdown');
+  if (total) total.textContent = '0 KB';
+  if (status) {
+    status.textContent = '';
+    status.hidden = true;
+  }
+  if (breakdown) breakdown.replaceChildren();
+}
+
+function renderStorageUsage(user) {
+  const total = $('storage-usage-total');
+  const status = $('storage-usage-status');
+  const breakdown = $('storage-usage-breakdown');
+  if (!total || !status || !breakdown) return;
+  if (!user || typeof user.email !== 'string' || !user.email) {
+    clearStorageUsage();
+    return;
+  }
+  let storage = null;
+  try {
+    storage = typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    storage = null;
+  }
+  const usage = FinanceUtils.estimateAccountStorage(storage, {
+    finance: financeKeyForUser(user),
+    savingsGoals: savingsGoalsKey(user),
+    bills: billsStorageKey(user),
+    recurring: recurringStorageKey(user),
+    notifications: notificationsKey(user)
+  });
+  total.textContent = usage.totalFormatted;
+  breakdown.replaceChildren();
+  if (!usage.available) {
+    status.textContent = usage.error;
+    status.hidden = false;
+    return;
+  }
+  if (usage.empty) {
+    status.textContent = 'No financial data is currently stored for this account.';
+    status.hidden = false;
+  } else {
+    status.textContent = '';
+    status.hidden = true;
+  }
+  usage.categories.forEach(entry => {
+    const item = node('li');
+    item.dataset.category = entry.id;
+    item.append(
+      node('strong', entry.label),
+      node('span', entry.present ? entry.formatted : '0 KB (not stored)')
+    );
+    breakdown.append(item);
+  });
+}
+
+const refreshStorageButton = $('refresh-storage-usage');
+if (refreshStorageButton) {
+  refreshStorageButton.addEventListener('click', () => {
+    const user = checkSession();
+    if (!user) {
+      clearStorageUsage();
+      routeApplication();
+      return;
+    }
+    renderStorageUsage(user);
+  });
+}
+
 function showDashboard(target) {
   const user = checkSession();
   if (!user) {
@@ -3562,6 +3634,7 @@ function showDashboard(target) {
       : $('month').value || today.slice(0, 7);
   syncBudgetAlerts(user, [alertMonth]);
   updateNotificationBadge(user);
+  if (target === '#overview') renderStorageUsage(user);
 
   const page = dashboardPages[target];
   if (target === '#overview') {
@@ -3892,6 +3965,7 @@ function logout() {
   financeDataError='';
   clearFinanceImportStatus();
   clearBudgetCopyFeedback();
+  clearStorageUsage();
   savingsGoalSort = 'default';
   savingsGoalSummaryYear = localIsoDate().slice(0,4);
   recurringSort = 'default';
