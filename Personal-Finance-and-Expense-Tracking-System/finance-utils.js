@@ -708,6 +708,8 @@ const FinanceUtils = (() => {
     const rawBills=readRaw(keyMap.bills);
     const rawRecurring=readRaw(keyMap.recurring);
     const rawNotifications=readRaw(keyMap.notifications);
+    const rawWallet=readRaw(keyMap.wallet);
+    if(keyMap.wallet) coreSpecs.push(['wallet','Accounts & balances']);
     if(!available){
       return {
         available:false,
@@ -720,7 +722,7 @@ const FinanceUtils = (() => {
       };
     }
 
-    const raws=[rawFinance,rawSavingsGoals,rawBills,rawRecurring,rawNotifications];
+    const raws=[rawFinance,rawSavingsGoals,rawBills,rawRecurring,rawNotifications,rawWallet];
     const storedKeyCount=raws.filter(value=>value!==null).length;
     const totalBytes=raws.reduce((sum,value)=>sum+byteSize(value),0);
 
@@ -778,6 +780,7 @@ const FinanceUtils = (() => {
       {id:'recurring',label:'Recurring schedules',bytes:byteSize(rawRecurring),present:rawRecurring!==null},
       {id:'notifications',label:'Notifications & preferences',bytes:byteSize(rawNotifications),present:rawNotifications!==null}
     ];
+    if(keyMap.wallet) categories.push({id:'wallet',label:'Accounts & balances',bytes:byteSize(rawWallet),present:rawWallet!==null});
     if(otherPresent&&otherBytes>0){
       categories.push({id:'other',label:'Other financial data',bytes:otherBytes,present:true});
     }

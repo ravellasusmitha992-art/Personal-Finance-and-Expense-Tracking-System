@@ -8,7 +8,7 @@ with sync_playwright() as playwright:
     page = browser.new_page(accept_downloads=True)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.goto(Path('index.html').resolve().as_uri())
+    page.goto(Path('index.html').resolve().as_uri()+'#login')
     page.click('a[href="#register"]')
     page.fill('#register-name', 'Overview User')
     page.fill('#register-email', 'overview@example.com')

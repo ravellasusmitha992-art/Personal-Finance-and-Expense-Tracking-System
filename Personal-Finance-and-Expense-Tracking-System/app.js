@@ -371,6 +371,7 @@ function resetFilters(){
   $('transaction-max').value='';
   render();
 }
+function walletStorageKey(user) {return 'personal-finance-wallet-v1:'+encodeURIComponent(user.email);}
 function financeKeyForUser(user){
   return key+':'+encodeURIComponent(user.email);
 }
@@ -451,7 +452,7 @@ $('demo').onclick=()=>{
   $('demo').textContent=data===personal?'Try demo':'Exit demo';
   document.querySelector('footer').textContent=data===personal?'Personal Finance and Expense Tracking System · Saved in this browser':'Demo mode · Changes disappear when you exit';
   resetFilters();
-  if(['#recurring','#notifications','#insights'].includes(window.location.hash)) {
+  if(Object.hasOwn(dashboardPages,window.location.hash)) {
     showDashboard(window.location.hash);
   }
 };
@@ -901,6 +902,9 @@ const dashboardLinks = document.querySelectorAll('.side-link');
 const overviewContent = [...dashboardMain.children];
 
 const dashboardPages = {
+  '#budget': {title:'Budget Planner',description:'Plan monthly expenses and track category limits.',icon:'◫'},
+  '#accounts': {title:'Accounts & Balances',description:'Track manual balances and transfers.',icon:'▥'},
+  '#profile': {title:'Profile & Settings',description:'Manage your local account.',icon:'⚙'},
   '#savings': {
     title: 'Savings Goals',
     description: 'Track your savings targets and monitor your progress.',
@@ -3792,7 +3796,8 @@ function renderStorageUsage(user) {
     savingsGoals: savingsGoalsKey(user),
     bills: billsStorageKey(user),
     recurring: recurringStorageKey(user),
-    notifications: notificationsKey(user)
+    notifications: notificationsKey(user),
+    wallet: walletStorageKey(user)
   });
   total.textContent = usage.totalFormatted;
   breakdown.replaceChildren();
@@ -3886,6 +3891,12 @@ function showDashboard(target) {
     dashboardMain.append(renderRecurringDashboard(user));
   } else if (target === '#notifications') {
     dashboardMain.append(renderNotificationsDashboard(user));
+  } else if (target === '#budget') {
+    dashboardMain.append(renderBudgetWorkspace(user));
+  } else if (target === '#accounts') {
+    dashboardMain.append(renderAccountsWorkspace(user));
+  } else if (target === '#profile') {
+    dashboardMain.append(renderProfileWorkspace(user));
   } else if (page) {
     const section = document.createElement('section');
     section.id = 'dashboard-placeholder';
@@ -3949,6 +3960,7 @@ function showAuth(panel, message = '', success = false) {
   if($('json-import-dialog').open) $('json-import-dialog').close();
   clearFinanceImportStatus();
   $('app-shell').hidden = true;
+  $('landing-view').hidden = true;
   $('auth-view').hidden = false;
   $('login-panel').hidden = panel !== 'login';
   $('register-panel').hidden = panel !== 'register';
@@ -3959,6 +3971,7 @@ function showAuth(panel, message = '', success = false) {
 }
 
 function showApp(user) {
+  $('landing-view').hidden = true;
   $('auth-view').hidden = true;
   $('app-shell').hidden = false;
   $('user-name').textContent = user.fullName;
@@ -4027,7 +4040,7 @@ function routeApplication() {
   const hash = window.location.hash;
   if (user) {
     showApp(user);
-    if (hash === '#login' || hash === '#register' || hash === '#forgot' || !hash) {
+    if (hash === '#login' || hash === '#register' || hash === '#forgot' || hash === '#home' || !hash) {
       window.location.hash = '#overview';
       showDashboard('#overview');
     } else {
@@ -4036,6 +4049,13 @@ function routeApplication() {
     return;
   }
 
+  if (!hash || hash === '#home') {
+    $('landing-view').hidden = false;
+    $('auth-view').hidden = true;
+    $('app-shell').hidden = true;
+    document.title = 'Finora | Personal Finance Tracker';
+    return;
+  }
   if (hash === '#register') {
     showAuth('register');
     return;
@@ -4047,7 +4067,7 @@ function routeApplication() {
   pendingLoginMessage = '';
   pendingLoginSuccess = false;
   showAuth('login', message, success);
-  if (hash !== '#login') window.location.hash = '#login';
+  if (hash !== '#login') history.replaceState(null, '', '#login');
 }
 
 function handleDashboardHistory() {
@@ -4074,6 +4094,9 @@ async function login(event) {
     return;
   }
 
+  const submitButton = form.querySelector('[type=submit]');
+  if(submitButton.disabled) return;
+  submitButton.disabled = true;
   try {
     const account = readAccounts().find(saved => saved.email === email);
     if (!account || !account.salt || !account.passwordHash) {
@@ -4087,6 +4110,7 @@ async function login(event) {
       markInvalid(passwordInput, 'login-message');
       return;
     }
+    if(location.hash !== '#login') return;
     sessionStorage.setItem(activeSessionKey, account.email);
     form.reset();
     window.location.hash = '#overview';
@@ -4094,7 +4118,7 @@ async function login(event) {
     showDashboard('#overview');
   } catch (error) {
     setFormMessage('login-message', error.message || 'Unable to sign in. Try again.');
-  }
+  } finally { submitButton.disabled = false; }
 }
 $('login-form').addEventListener('submit', login);
 
@@ -4110,8 +4134,8 @@ async function register(event) {
 
   const fullName = nameInput.value.trim();
   const email = emailInput.value.trim().toLowerCase();
-  if (!fullName) {
-    setFormMessage('register-message', 'Enter your full name.');
+  if (fullName.length < 2 || fullName.length > 100) {
+    setFormMessage('register-message', 'Enter your full name (2–100 characters).');
     markInvalid(nameInput, 'register-message');
     return;
   }
@@ -4120,8 +4144,8 @@ async function register(event) {
     markInvalid(emailInput, 'register-message');
     return;
   }
-  if (passwordInput.value.length < 8) {
-    setFormMessage('register-message', 'Password must be at least 8 characters.');
+  if (passwordInput.value.length < 8 || passwordInput.value.length > 128) {
+    setFormMessage('register-message', 'Password must contain 8–128 characters.');
     markInvalid(passwordInput, 'register-message');
     return;
   }
@@ -4134,13 +4158,20 @@ async function register(event) {
   const submitButton = form.querySelector('[type="submit"]');
   submitButton.disabled = true;
   try {
-    const accounts = readAccounts();
+    let accounts = readAccounts();
     if (accounts.some(account => account.email === email)) {
       setFormMessage('register-message', 'An account with this email already exists.');
       markInvalid(emailInput, 'register-message');
       return;
     }
     const derived = await derivePasswordHash(passwordInput.value);
+    if (location.hash !== '#register') return;
+    // Re-read after asynchronous hashing so another tab's registration is not overwritten.
+    accounts = readAccounts();
+    if (accounts.some(account => account.email === email)) {
+      setFormMessage('register-message', 'An account with this email already exists.');
+      return;
+    }
     accounts.push({
       fullName,
       email,
@@ -4169,7 +4200,9 @@ function logout() {
     showAuth('login', 'Unable to clear the browser session. Close this tab and reopen the app.');
     return;
   }
+  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
   $('user-name').textContent = '';
+  editing = null;
   activeFinanceEmail=null;
   financeStorageKey=key;
   financeSavedSnapshot=null;
@@ -4533,7 +4566,7 @@ window.addEventListener('storage', event => {
   const recurringKeyForCurrentUser = recurringStorageKey(user);
   const notificationKeyForCurrentUser = notificationsKey(user);
   const watchedKeys = [financeKeyForCurrentUser, savingsGoalsKey(user), billsStorageKey(user),
-    recurringKeyForCurrentUser, notificationKeyForCurrentUser];
+    recurringKeyForCurrentUser, notificationKeyForCurrentUser, walletStorageKey(user)];
   if (event.key === null || watchedKeys.includes(event.key)) {
     if (event.key === null || event.key === financeKeyForCurrentUser) {
       if ($('csv-import-dialog').open) $('csv-import-dialog').close();
@@ -4571,5 +4604,9 @@ setInterval(() => {
   }
 }, 60000);
 
+for (const id of ['landing-register','hero-register','footer-register']) $(id).onclick=()=>{location.hash='#register';};
+for (const id of ['landing-login','hero-login']) $(id).onclick=()=>{location.hash='#login';};
+$('auth-home').onclick=()=>{location.hash='#home';};
+$('landing-features').onclick=()=>$('public-features').scrollIntoView({behavior:'smooth'});
 window.addEventListener('hashchange', handleDashboardHistory);
 routeApplication();
