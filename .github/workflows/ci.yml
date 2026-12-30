@@ -32,3 +32,4 @@ jobs:
       - run: python browser_test.py
       - run: python browser_overview_test.py
       - run: python browser_insights_test.py
+      - run: python browser_workspace_test.py

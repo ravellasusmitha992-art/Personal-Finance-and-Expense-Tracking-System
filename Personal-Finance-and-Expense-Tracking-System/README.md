@@ -1,27 +1,66 @@
-# Personal Finance Tracker
+# Finora — Personal Finance & Expense Tracking System (v2.0)
 
-Keep the project files together and open index.html in a modern browser. No framework or package installation is required. If the browser disables the Web Crypto API for local files, serve this folder from localhost or HTTPS.
+A responsive local-first personal finance application written using HTML, CSS and JavaScript. No application dependencies, API keys, or database setup are required.
 
-Create an account from the registration link, then log in. Registration requires a full name, a valid email address, and a password of at least eight characters. The password is hashed in the browser with PBKDF2 and a random per-account salt; plaintext passwords are not stored. The active login is held in sessionStorage, so it remains active on refresh in the same tab and ends when that tab's session ends. The demo has no password reset feature.
+## Launch
 
-The Savings Goals dashboard supports creating, editing, contributing to, and deleting goals. Goal records are saved in local storage under the signed-in account's email, so accounts in the same browser have separate goal lists.
+Run the following in this directory:
 
-The Bills & Subscriptions dashboard tracks one-time and recurring monthly or yearly bills. Payments are recorded by bill occurrence, and recurring bills advance to their next due date after payment. Bills and payment history are also stored separately for each signed-in account in this browser.
+```powershell
+python -m http.server 8000
+```
 
-The Financial Health dashboard summarizes the selected month’s transactions and budget, recent spending trends, savings goals, and overdue bills. Its score is an educational indicator based only on available factors. The former unscoped transaction/budget record is copied to the first account that signs in after this update; the legacy key is retained, and subsequent accounts use separate finance records.
+Visit http://localhost:8000. Click **Get started**, register with your name, email and a password of at least eight characters, then sign in. The landing page, sign-in page and registration page are available without an account. All dashboard pages require a local browser session. Directly opening index.html may also work; localhost is recommended for predictable storage and Web Crypto support.
 
-The Reports & Analytics dashboard provides monthly, yearly, and custom date-range views of the signed-in account’s transactions. Category and transaction-type filters update the summary, charts, transaction table, and CSV export together. The report includes income and expense totals, net savings, savings rate, monthly expense averages, spending categories, and transaction details.
+## Dashboards
 
-The Recurring Transactions dashboard supports scheduled income and expenses at daily, weekly, monthly, and yearly intervals. Due occurrences are added to the signed-in account’s transaction history when the app is opened or while it remains open; generated entries have unique occurrence IDs so refreshes do not create duplicates. Schedules are stored separately per account. Pausing a schedule skips occurrences that come due while it is paused, and deleting a schedule does not remove transactions already generated.
+| Dashboard | Functions |
+| --- | --- |
+| Monthly overview | Income/expense CRUD, monthly budget, charts, transaction search, amount and type/category filters, pagination, duplicate review, calendar, storage usage |
+| Budget planner | Monthly and category budgets, allocated/unallocated limits, category spending and progress |
+| Accounts & balances | Manual account CRUD, running balances, transfers, insufficient-funds validation, recent transfer history |
+| Savings goals | Create/edit/delete goals, record contributions, progress and yearly completion |
+| Bills & subscriptions | One-time/monthly/yearly bills, payment history, upcoming and overdue filters, recurring due dates |
+| Financial health | Educational financial health score, budget and savings indicators |
+| Reports & analytics | Monthly/yearly/custom date ranges, filters, charts, transaction CSV export |
+| Spending insights | Spending patterns, income sources, category analysis, cash flow and comparison exports |
+| Recurring transactions | Schedule daily/weekly/monthly/yearly transactions, pause/resume, deduplicated occurrences |
+| Notifications | Budget threshold alerts, per-category budgets, read/unread history, notification preferences |
+| Profile & settings | Update name, verify current password and change password, view privacy information |
 
-The Notifications dashboard monitors monthly and category budgets, keeps per-account read/unread alert history, and lets users configure alert thresholds and severity preferences. Category budgets are stored with the signed-in user’s finance data.
+## Storage and demo behavior
 
-This is an educational frontend-only demo, not secure authentication. Browser storage and client-side password hashing cannot protect accounts against someone with access to the browser or its data. A production system requires a secure backend, server-side password verification, and appropriate security controls. Transaction, budget, savings-goal, bill, payment-history, recurring-schedule, notification, and preference data remains unencrypted in browser local storage; use a trusted device and export transaction records regularly. File storage can vary by browser and file location. Clearing browser data, moving the folder or switching profiles can make records unavailable. CSV files exclude budgets, savings goals, bills, payment history, recurring schedules, and notifications. There is no cloud sync or CSV import.
+- Transactions and budgets can be exported to JSON and imported with a validation preview. Transaction CSV import checks duplicates and validity; filtered export is supported.
+- Account balances are **manual snapshots**, separate from the transaction ledger. Recording a transfer changes both manual balances but does not move real money or create an income/expense. Transfer history retains up to 1,000 records (50 displayed). Balances are not included in transaction CSV/JSON backups.
+- The first existing account inherits the legacy unscoped transaction/budget data; later accounts use separate browser storage keys. Goals, bills, recurring schedules, alerts and balance accounts remain scoped to the signed-in email.
+- 'Try demo' provides sample transactions without replacing personal transaction data. Exit demo to return to your own transactions. Manual balance editing is disabled in demo mode.
+- Passwords use browser-side PBKDF2 with random salts; password changes require the current password. Sessions are stored in sessionStorage.
+- This is an educational frontend-only demo, **not production security**. Local storage is unencrypted, and client-side sessions do not provide real authorization against anyone with access to browser tools. No bank integration, cloud sync, or forgotten-password recovery is available. Do not store sensitive financial credentials. Clearing storage or switching browser profiles may remove access to records. Use the export functions to back up transaction data.
 
-Try demo creates temporary sample entries for the selected month. Exit demo returns to your own records. Monthly savings equal income minus expenses for that month. Search and type filters affect the transaction list and CSV export only.
+## Quality checks
 
-Optional browser test from the project directory
+Node.js 22 or later:
 
-    python -m pip install playwright
-    python -m playwright install chromium
-    python browser_test.py
+```powershell
+npm run check
+npm test
+```
+
+Browser tests (Python and Playwright):
+
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+python browser_test.py
+python browser_overview_test.py
+python browser_insights_test.py
+python browser_workspace_test.py
+```
+
+The tests cover account isolation, validation, transaction operations, recurring transactions, bills, goals, filtering, JSON/CSV operations, reports, notifications, budgets, wallet transfers, profile password updates, and public navigation. The GitHub Actions workflow runs the Node.js and full Chromium browser suites.
+
+## Update verification
+
+- Existing unit regression tests retained; additional wallet/budget model tests and simulated-DOM workspace integration tests added.
+- JavaScript syntax checks and Node.js tests run in the build environment.
+- The Chromium browser binary was not installed in the build environment, and the browser installation download was blocked. Actual browser verification and screenshots could not be completed there. Run the included browser suite locally or via GitHub Actions to verify the live frontend.

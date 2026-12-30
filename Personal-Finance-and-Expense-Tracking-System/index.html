@@ -10,7 +10,32 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="auth-view" class="auth-view">
+<div id="landing-view" class="landing-view" hidden>
+<header class="public-header"><a class="public-brand" href="#home"><i>₹</i> <span>Finora</span></a>
+<nav aria-label="Public navigation"><button type="button" class="public-text" id="landing-features">Features</button><button type="button" class="public-text" id="landing-login">Sign in</button><button type="button" class="primary" id="landing-register">Get started</button></nav></header>
+<main class="public-main">
+<div class="landing-hero">
+<div class="landing-copy"><p class="eyebrow">YOUR PERSONAL FINANCE WORKSPACE</p><h1>Make every rupee<br>count.</h1><p>Understand where your money goes, plan the month ahead, and build toward your savings goals — all from one personal workspace.</p>
+<div class="landing-actions"><button class="primary" id="hero-register" type="button">Create free account <span aria-hidden="true">→</span></button><button id="hero-login" type="button">Sign in</button></div><p class="landing-note">No bank connection required. Records stay in your browser.</p></div>
+<div class="preview" aria-label="Illustrative dashboard preview">
+<div class="preview-top"><span><i>₹</i> Finora</span><small>Sample dashboard</small></div>
+<div class="preview-body"><div class="preview-heading"><div><small>MONTHLY OVERVIEW</small><h2>Your money at a glance</h2></div><span>December</span></div>
+<div class="preview-balance"><small>Net savings</small><b>₹35,800</b><div><span>Income ₹55,000</span><span>Expenses ₹19,200</span></div></div>
+<div class="preview-panels"><div class="preview-card"><small>Cash flow</small><div class="preview-bars" aria-label="Sample cash flow chart"><span style="--bar:45%"></span><span style="--bar:68%"></span><span style="--bar:54%"></span><span style="--bar:86%"></span><span style="--bar:71%"></span><span style="--bar:94%"></span></div><div class="preview-axis"><span>Jul</span><span>Dec</span></div></div><div class="preview-card"><small>Monthly budget</small><b>64%</b><div class="preview-track"><span></span></div><small>₹19,200 of ₹30,000</small></div></div>
+<div class="preview-goal"><span class="preview-icon">◎</span><div><b>Emergency fund</b><small>₹42,000 of ₹60,000 saved</small></div><b>70%</b></div></div></div>
+</div>
+<section id="public-features" class="public-features"><h2>One workspace for your entire financial life.</h2><div class="feature-grid">
+<article><span>↗</span><h3>Track every transaction</h3><p>Record income and expenses, filter your history, and import or export transaction files.</p></article>
+<article><span>◫</span><h3>Plan smarter budgets</h3><p>Set monthly and category limits, view spending progress, and monitor budget alerts.</p></article>
+<article><span>◎</span><h3>Reach savings goals</h3><p>Set targets, record contributions, and track your milestones.</p></article>
+<article><span>▣</span><h3>Stay on top of bills</h3><p>Manage recurring payments and subscriptions, due dates, and payment history.</p></article>
+<article><span>▤</span><h3>Understand your spending</h3><p>Explore trends, reports, spending patterns, and a monthly cash flow calendar.</p></article>
+<article><span>◈</span><h3>Manage your balances</h3><p>Track cash and account balances manually and record transfers between them.</p></article></div></section>
+<div class="public-cta"><div><h2>Start with a clearer picture.</h2><p>Create a local account to get started. Use sample transactions to explore the app.</p></div><button type="button" class="primary" id="footer-register">Get started</button></div>
+<div class="public-footer"><b>Finora · Personal Finance Tracker</b><span>Educational local-first demo · No cloud synchronization</span></div>
+</main></div>
+<main id="auth-view" class="auth-view" hidden>
+<div class="auth-layout"><aside class="auth-aside"><button type="button" id="auth-home" class="auth-back">← Back to home</button><div><span class="auth-mark">₹</span><h2>Clarity today.<br>Confidence tomorrow.</h2><p>Track your spending, plan ahead and keep your financial goals in sight.</p><ul><li>Personal expense and income tracking</li><li>Budgets, bills and savings in one place</li><li>Reports and account balance planning</li></ul></div><small>Local browser demo · No bank connection</small></aside>
 <section class="auth-card" aria-label="Personal Finance Tracker account access">
 <a class="auth-brand" href="#login"><i>₹</i> Personal Finance Tracker</a>
 <div id="login-panel">
@@ -24,7 +49,7 @@
 <input id="login-password" type="password" maxlength="128" spellcheck="false" enterkeyhint="done" autocomplete="current-password" required>
 <button type="button" class="password-toggle" data-password-target="login-password" aria-label="Show password" aria-pressed="false">Show</button>
 </div>
-<div class="auth-options"><a href="#forgot" id="forgot-password">Forgot Password?</a></div>
+<div class="auth-options"><a href="#forgot" id="forgot-password">Trouble signing in?</a></div>
 <p class="form-message" id="login-message" role="alert" aria-live="polite"></p>
 <button class="primary auth-submit" type="submit">Login</button>
 </form>
@@ -55,10 +80,11 @@
 </div>
 <p class="auth-footnote">Demo accounts are stored in this browser only. This is not secure authentication.</p>
 </section>
+</div>
 </main>
 <div id="app-shell" hidden>
 <header>
-<strong><i>₹</i> Personal Finance Tracker</strong>
+<strong><i>₹</i> Finora <small class="header-subtitle">Personal Finance Tracker</small></strong>
 <div class="account-tools"><span id="user-name" aria-live="polite"></span><button id="logout" type="button">Logout</button></div>
 <button id="demo">Try demo</button>
 </header>
@@ -67,6 +93,8 @@
 <aside class="sidebar">
 <h2>Dashboard</h2>
 <a href="#overview" class="side-link active">⌂ Overview</a>
+<a href="#budget" class="side-link">◫ Budget Planner</a>
+<a href="#accounts" class="side-link">▥ Accounts &amp; Balances</a>
 <a href="#savings" class="side-link">◎ Savings Goals</a>
 <a href="#bills" class="side-link">▣ Bills & Subscriptions</a>
 <a href="#health" class="side-link">◈ Financial Health</a>
@@ -74,6 +102,7 @@
 <a href="#insights" class="side-link">◉ Spending Insights</a>
 <a href="#recurring" class="side-link">⟳ Recurring Transactions</a>
 <a href="#notifications" class="side-link">♢ Notifications <span id="notification-count" class="notification-count" aria-live="polite" hidden></span></a>
+<a href="#profile" class="side-link">⚙ Profile &amp; Settings</a>
 </aside>
 
 <main id="overview">
@@ -318,6 +347,8 @@
 <script src="finance-utils.js"></script>
 <script src="spending-insights.js"></script>
 <script src="insights-ui.js"></script>
+<script src="workspace-model.js"></script>
+<script src="workspace-ui.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

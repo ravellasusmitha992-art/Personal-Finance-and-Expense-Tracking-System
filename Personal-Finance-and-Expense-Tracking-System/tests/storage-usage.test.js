@@ -336,7 +336,7 @@ test('app overview displays account-scoped storage usage, refreshes on demand, i
   assert.ok(aliceExpected >= utf8Bytes(aliceFinance) + utf8Bytes(aliceGoals));
   assert.equal(totalEl.textContent, utils.formatStorageSize(aliceExpected));
   assert.equal(statusEl.hidden, true);
-  assert.equal(breakdownEl.children.length, 6);
+  assert.equal(breakdownEl.children.length, 7);
   const breakdownText = collectText(breakdownEl);
   assert.match(breakdownText, /Transactions/);
   assert.match(breakdownText, /Budgets/);
